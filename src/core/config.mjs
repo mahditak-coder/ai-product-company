@@ -54,6 +54,8 @@ export function loadConfig(overrides = {}) {
       bin: 'opencode',
       serverUrl: '',
       serverPasswordEnv: 'OPENCODE_SERVER_PASSWORD',
+      // Local OpenCode service credential file (created by OpenCode itself).
+      serverPasswordFile: path.join(os.homedir(), '.config/opencode/service-stable.json'),
       model: '',
       agent: ''
     },
@@ -71,6 +73,7 @@ export function loadConfig(overrides = {}) {
   if (envVars.COMPANY_BUDGET_USD) config.defaultProjectBudgetUsd = Number(envVars.COMPANY_BUDGET_USD);
   if (envVars.OPENCODE_SERVER_URL) config.opencode.serverUrl = envVars.OPENCODE_SERVER_URL;
   if (envVars.OPENCODE_MODEL) config.opencode.model = envVars.OPENCODE_MODEL;
+  if (envVars.OPENCODE_SERVER_PASSWORD_FILE) config.opencode.serverPasswordFile = envVars.OPENCODE_SERVER_PASSWORD_FILE;
 
   if (!config.opencode.serverUrl) {
     // OpenCode's background service is the supported local server.
@@ -84,5 +87,22 @@ export function loadConfig(overrides = {}) {
 export function ensureDirs(config) {
   for (const dir of [config.dataDir, config.projectsDir, config.deliveriesDir, config.logDir, config.runsDir]) {
     fs.mkdirSync(dir, { recursive: true });
+  }
+}
+
+/**
+ * Resolves the OpenCode service password from the environment or the local
+ * service credential file. The value is never logged or persisted by us.
+ */
+export function resolveOpencodePassword(config) {
+  const fromEnv = process.env[config.opencode.serverPasswordEnv];
+  if (fromEnv) return fromEnv;
+  try {
+    const file = config.opencode.serverPasswordFile;
+    if (!file) return null;
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return data.password || data.token || null;
+  } catch {
+    return null;
   }
 }

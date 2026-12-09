@@ -2,6 +2,7 @@ import { OpenCodeCliEngine } from './opencode-cli.mjs';
 import { OpenCodeApiEngine } from './opencode-api.mjs';
 import { VsCodeEngine } from './vscode.mjs';
 import { ClaudeCodeEngine } from './claude-code.mjs';
+import { resolveOpencodePassword } from '../core/config.mjs';
 
 /** Registry of engineering engines. New engines plug in without touching the core. */
 export class EngineRegistry {
@@ -38,7 +39,7 @@ export function createDefaultRegistry(config) {
   return new EngineRegistry([
     new OpenCodeApiEngine({
       serverUrl: config.opencode.serverUrl,
-      password: process.env[config.opencode.serverPasswordEnv] || null,
+      password: resolveOpencodePassword(config),
       model: config.opencode.model || null,
       agent: config.opencode.agent || null
     }),
