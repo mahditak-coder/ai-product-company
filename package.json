@@ -17,5 +17,5 @@
     "test:integration": "node --test test/integration/",
     "audit": "node bin/company.mjs audit"
   },
-  "license": "UNLICENSED"
+  "license": "MIT"
 }

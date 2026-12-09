@@ -144,8 +144,22 @@ function evidenceGate(gate) {
     const found = docs.find((f) => hints.some((h) => f.toLowerCase().includes(h.toLowerCase())));
     if (!found) return { status: STATUS.FAIL, notes: `سند مربوط به «${gate}» یافت نشد` };
     const size = fs.statSync(found).size;
-    return { status: size > 50 ? STATUS.PASS : STATUS.FAIL, evidence: { document: rel(workspace, found), bytes: size } };
+    const content = fs.readFileSync(found, 'utf8');
+    if (!isRealDocument(content)) {
+      return { status: STATUS.FAIL, notes: `سند «${path.basename(found)}» محتوای واقعی ندارد (فقط خطا یا عنوان)` };
+    }
+    return { status: size > 150 ? STATUS.PASS : STATUS.FAIL, evidence: { document: rel(workspace, found), bytes: size } };
   };
+}
+
+/** Rejects stub/error output that agents sometimes write as a "document". */
+export function isRealDocument(content) {
+  const text = String(content || '').trim();
+  if (text.length < 120) return false;
+  if (/provider\.no-route|Model unavailable|"(type|error)"\s*:\s*"error"/i.test(text)) return false;
+  const lines = text.split('\n').filter((l) => l.trim());
+  if (lines.length < 3) return false;
+  return true;
 }
 
 /**

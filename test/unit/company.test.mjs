@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { openDatabase } from '../../src/core/db.mjs';
 import { Workflow, STAGES, STATUS } from '../../src/company/workflow.mjs';
-import { QualityGates } from '../../src/company/quality-gates.mjs';
+import { QualityGates, isRealDocument } from '../../src/company/quality-gates.mjs';
 
 function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'company-gates-'));
@@ -60,6 +60,24 @@ test('quality gate artifact_exists requires a packaged artifact', async () => {
   const result = await gates.evaluate('artifact_exists', { workspace: dir });
   assert.equal(result.status, STATUS.PASS);
   assert.equal(result.evidence.artifacts[0].bytes, 2);
+});
+
+test('a document gate rejects engine-error stubs written as documents', async () => {
+  const db = openDatabase(':memory:');
+  const gates = new QualityGates(new Workflow(db));
+  const dir = tmpDir();
+  fs.writeFileSync(
+    path.join(dir, 'needs.md'),
+    '# تحلیل نیاز\n\n> نقش: product_manager | موتور: opencode-cli\n\n{"type":"error","error":{"type":"provider.no-route","message":"Model unavailable: subq/subq-savant-latest"}}\n'
+  );
+  const result = await gates.evaluate('needs_document', { workspace: dir });
+  assert.equal(result.status, STATUS.FAIL);
+  assert.equal(isRealDocument('{"type":"error","error":{"message":"x"}}'), false);
+  fs.writeFileSync(
+    path.join(dir, 'needs.md'),
+    '# تحلیل نیاز\n\nکاربر برای فروش بلیت آنلاین به یک درگاه پرداخت ساده نیاز دارد.\n\n- دامنه: پرداخت\n- معیار پذیرش: پرداخت موفق و رسید\n'
+  );
+  assert.equal((await gates.evaluate('needs_document', { workspace: dir })).status, STATUS.PASS);
 });
 
 test('unknown gate is NOT TESTED, never PASS', async () => {

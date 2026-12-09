@@ -117,6 +117,13 @@ CREATE TABLE IF NOT EXISTS deliveries (
   manifest_path TEXT,
   created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS integrations (
+  name TEXT PRIMARY KEY,
+  status TEXT NOT NULL,
+  detail TEXT,
+  checked_at TEXT NOT NULL
+);
 `;
 
 export function openDatabase(dbPath) {

@@ -28,8 +28,10 @@ class FakeEngine {
   status() {
     return { running: 0 };
   }
-  async start({ prompt, workdir }) {
+  async start({ prompt, workdir, model }) {
     this.calls.push(prompt);
+    this.models = this.models || [];
+    this.models.push(model);
     const stage = (prompt.match(/مرحله فعلی:\s*(\w+)/) || [])[1];
     const write = (name, content) => {
       const file = path.join(workdir, name);
@@ -37,23 +39,23 @@ class FakeEngine {
       fs.writeFileSync(file, content);
     };
     const docs = {
-      needs_analysis: ['needs.md', '# تحلیل نیاز\nکاربر به افزونه پیامک سفارش نیاز دارد.'],
-      market_research: ['market-research.md', '# تحقیق بازار\nتقاضا برای پیامک تأیید سفارش در ایران وجود دارد.'],
-      competitors: ['competitors.md', '# رقبا\n| رقیب | قیمت |\n|---|---|\n| A | 500000 |'],
-      feasibility: ['feasibility.md', '# امکان‌سنجی\nنتیجه: امکان‌پذیر (GO). هزینه تولید پایین.'],
-      spec: ['product-spec.md', '# مشخصات محصول\n- ارسال پیامک هنگام تغییر وضعیت سفارش'],
-      architecture: ['architecture.md', '# معماری\nPlugin -> WooCommerce hooks -> SMS gateway'],
-      planning: ['plan.md', '# برنامه\n1. اسکلت افزونه\n2. اتصال hook\n3. تست'],
-      development: ['plugin/order-sms.php', '<?php // order sms plugin\nadd_action("woocommerce_order_status_changed", "send_sms");'],
+      needs_analysis: ['needs.md', '# تحلیل نیاز\n\nکاربر فروشگاه ووکامرس دارد و می‌خواهد پس از تغییر وضعیت سفارش، پیامک تأیید برای مشتری ارسال شود.\n\n## دامنه\n- ارسال پیامک روی تغییر وضعیت\n- تنظیم متن پیام\n\n## معیار پذیرش\n- پیامک در تست شبیه‌سازی‌شده ارسال شود.'],
+      market_research: ['market-research.md', '# تحقیق بازار\n\nتقاضا برای پیامک تأیید سفارش در فروشگاه‌های ایرانی وجود دارد و صاحبان فروشگاه حاضرند هزینه سالانه بپردازند.\n\n## کانال فروش\n- فروش مستقیم با مجوز دائمی\n\n## ریسک\n- وابستگی به درگاه پیامک.'],
+      competitors: ['competitors.md', '# رقبا\n\n| رقیب | قیمت | نکته |\n|---|---|---|\n| A | 500000 | پشتیبانی ضعیف |\n| B | 900000 | رابط قدیمی |\n\n## نتیجه\n- شکاف: قیمت مناسب و تنظیم ساده.'],
+      feasibility: ['feasibility.md', '# امکان‌سنجی\n\n## فنی\n- افزونه PHP بدون وابستگی سنگین قابل ساخت است.\n\n## اقتصادی\n- هزینه تولید پایین و بازار موجود است.\n\nتصمیم: GO برای ساخت MVP.'],
+      spec: ['product-spec.md', '# مشخصات محصول\n\n## قابلیت‌ها\n- ارسال پیامک هنگام تغییر وضعیت سفارش\n- تنظیم متن پیام در پنل مدیریت\n\n## معیار پذیرش\n- تست واحد اتصال hook موفق باشد.'],
+      architecture: ['architecture.md', '# معماری\n\n- WooCommerce hooks -> سرویس پیامک -> گزارش سفارش\n- ذخیره تنظیمات در options و پاکسازی ورودی‌ها\n- لایه مستقل برای درگاه پیامک.'],
+      planning: ['plan.md', '# برنامه\n\n1. اسکلت افزونه و منوی مدیریت\n2. اتصال hook ووکامرس\n3. تست واحد و بسته‌بندی\n\n## وظایف\n- توسعه‌دهنده وردپرس: پیاده‌سازی hook\n- مهندس تست: تست اتصال و ارسال پیامک\n\n## تخمین\n- سه روز کاری با بازبینی مستقل.'],
+      development: ['plugin/order-sms.php', '<?php // order sms plugin\nadd_action("woocommerce_order_status_changed", "send_sms");\nfunction send_sms($order_id) { sanitize_text_field($order_id); }\n'],
       testing: ['test-results.json', JSON.stringify({ tests: 8, failures: 0, passing: 8 })],
-      independent_review: ['review.md', '# بازبینی مستقل\n- ورودی‌ها پاکسازی شوند\n- کلید در option ذخیره شود'],
-      fixes: ['fixes.md', '# اصلاحات\n- sanitize_text_field اضافه شد'],
+      independent_review: ['review.md', '# بازبینی مستقل\n\n- ورودی‌ها پاکسازی شوند\n- کلید در option ذخیره شود\n- خطای درگاه پیامک مدیریت شود\n\n## نتیجه\n- سه مورد اصلاح لازم.'],
+      fixes: ['fixes.md', '# اصلاحات\n\n- sanitize_text_field برای ورودی شماره اضافه شد\n- خطای درگاه پیامک ثبت و به کاربر نمایش داده می‌شود\n- کلید در option ذخیره می‌شود نه در فایل\n- تست‌های واحد دوباره اجرا شدند و سبز هستند.'],
       build: ['dist/order-sms.zip', 'PK fake zip'],
       packaging: ['SHA256SUMS', `${'a'.repeat(64)}  dist/order-sms.zip\n`],
-      sales_readiness: ['README.md', '# افزونه پیامک سفارش\n'], 
+      sales_readiness: ['README.md', '# افزونه پیامک سفارش\n\nافزونه ووکامرس برای ارسال پیامک تأیید سفارش با تنظیم متن دلخواه و پشتیبانی فارسی.\n\n## نصب\n- فایل zip را از پنل وردپرس نصب کنید.\n'], 
       delivery: ['delivery-manifest.json', JSON.stringify({ files: [{ path: 'plugin/order-sms.php', sha256: 'b'.repeat(64) }] })]
     };
-    if (stage === 'sales_readiness') write('pricing.md', '# قیمت\n- مجوز دائمی: 900,000 تومان');
+    if (stage === 'sales_readiness') write('pricing.md', '# قیمت\n\n- مجوز دائمی: 900,000 تومان\n- پشتیبانی شش ماهه داخل قیمت.\n');
     if (docs[stage]) write(docs[stage][0], docs[stage][1]);
     return { ok: true, text: `انجام شد: ${stage}`, sessionId: `ses_fake_${this.calls.length}`, tokensIn: 100, tokensOut: 50, costUsd: 0 };
   }
@@ -62,8 +64,7 @@ class FakeEngine {
   }
 }
 
-test('CEO intake creates a project with 16 stages and hires specialists', () => {
-  const dir = tmpDir();
+test('CEO intake creates a project with 16 stages and hires specialists', () => {  const dir = tmpDir();
   const company = createCompany({ root: dir, dataDir: path.join(dir, 'data'), dbPath: ':memory:' });
   const intake = company.ceo.intake('افزونه ووکامرس برای پیامک سفارش', { name: 'SMS Plugin' });
   assert.equal(intake.productType, 'wordpress');
@@ -82,6 +83,10 @@ test('full project run passes all 16 stages and creates a verifiable delivery', 
   const failed = run.results.filter((r) => r.status !== STATUS.PASS);
   assert.deepEqual(failed.map((f) => `${f.name}:${f.status}`), []);
   assert.equal(run.project.status, 'delivered');
+  // the engine's own provider catalog decides models; none is forced by default
+  const engine = company.engines.get('fake');
+  assert.ok(engine.models.length > 0);
+  assert.ok(engine.models.every((m) => m === undefined));
 
   const deliveries = company.delivery.listDeliveries(intake.project.id);
   assert.equal(deliveries.length, 1);

@@ -3,6 +3,7 @@ import { OpenCodeApiEngine } from './opencode-api.mjs';
 import { VsCodeEngine } from './vscode.mjs';
 import { ClaudeCodeEngine } from './claude-code.mjs';
 import { resolveOpencodePassword } from '../core/config.mjs';
+import path from 'node:path';
 
 /** Registry of engineering engines. New engines plug in without touching the core. */
 export class EngineRegistry {
@@ -44,7 +45,13 @@ export function createDefaultRegistry(config) {
       agent: config.opencode.agent || null
     }),
     new OpenCodeCliEngine({ bin: config.opencode.bin, model: config.opencode.model, agent: config.opencode.agent }),
-    new VsCodeEngine({ codeServerBin: config.vscode.codeServerBin, workspace: config.vscode.workspace, mode: config.vscode.mode }),
+    new VsCodeEngine({
+      codeServerBin: config.vscode.codeServerBin,
+      workspace: config.vscode.workspace,
+      mode: config.vscode.mode,
+      pidFile: path.join(config.dataDir, 'code-server.pid'),
+      port: config.vscode.port || 8080
+    }),
     new ClaudeCodeEngine()
   ]);
 }

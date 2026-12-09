@@ -231,9 +231,15 @@ export class Orchestrator {
       prompt: instruction,
       workdir: project.workspace,
       title: `${project.name} - ${stage.name}`,
-      model: task.model || undefined
+      // Never force a company-level model onto the engine: the engine's own
+      // provider catalog decides what exists. Only explicit choices pass through.
+      model: model || this.config.opencode?.model || undefined
     });
 
+    if (result.error) {
+      this.updateTask(task.id, { status: 'failed', error: String(result.error).slice(0, 2000) });
+      return { notes: `موتور خطا داد: ${String(result.error).slice(0, 500)}` };
+    }
     if (!result.ok && !result.text) {
       this.updateTask(task.id, { status: 'failed', error: result.stderr?.slice(0, 2000) || `exit ${result.code}` });
       return { notes: `اجرای موتور ناموفق: ${result.stderr?.slice(0, 500) || result.code}` };
@@ -266,8 +272,13 @@ export class Orchestrator {
     return { notes: null };
   }
 
-  /** Re-evaluates a stage's quality gate against existing workspace evidence (no model call). */
-  async checkStage(projectId, stageKey) {
+  resetStage(projectId, stageKey) {
+    const result = this.workflow.reset(projectId, stageKey);
+    this.events.emit({ scope: 'stage', projectId, level: 'warn', message: `مرحله بازنشانی شد: ${stageKey}` });
+    return result;
+  }
+
+  /** Re-evaluates a stage's quality gate against existing workspace evidence (no model call). */  async checkStage(projectId, stageKey) {
     const project = this.getProject(projectId);
     if (!project) throw new Error(`project not found: ${projectId}`);
     const stage = this.workflow.getStage(projectId, stageKey);

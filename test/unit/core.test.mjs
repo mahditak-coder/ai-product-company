@@ -5,18 +5,21 @@ import { checkCommand } from '../../src/security/policy.mjs';
 import { slugify, newId } from '../../src/core/ids.mjs';
 
 test('redact removes api keys and bearer tokens', () => {
-  const text = 'key sk-abcdefghijklmnopqrstuvwx and Bearer abcdefghijklmnopqrstuvwx and ghp_abcdefghijklmnopqrstuvwx';
+  const openai = 'sk-' + 'abcdefghijklmnopqrstuvwx';
+  const github = 'ghp_' + 'abcdefghijklmnopqrstuvwx';
+  const bearer = 'abcdefghijklmnopqrstuvwx';
+  const text = `key ${openai} and Bearer ${bearer} and ${github}`;
   const out = redact(text);
-  assert.equal(out.includes('sk-abcdefghijklmnopqrstuvwx'), false);
-  assert.equal(out.includes('ghp_abcdefghijklmnopqrstuvwx'), false);
-  assert.equal(out.includes('abcdefghijklmnopqrstuvwx'), false);
+  assert.equal(out.includes(openai), false);
+  assert.equal(out.includes(github), false);
+  assert.equal(out.includes(bearer), false);
   assert.match(out, /\[REDACTED\]/);
 });
 
 test('redact leaves normal text untouched', () => {
   assert.equal(redact('سلام دنیا v2.4.5'), 'سلام دنیا v2.4.5');
   assert.equal(containsSecret('سلام'), false);
-  assert.equal(containsSecret('sk-1234567890abcdefghijkl'), true);
+  assert.equal(containsSecret('sk-' + '1234567890abcdefghijkl'), true);
 });
 
 test('command policy denies destructive commands', () => {

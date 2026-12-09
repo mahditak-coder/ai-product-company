@@ -74,14 +74,21 @@ export class Workflow {
   }
 
   /** Records the outcome of a stage together with machine-checkable evidence. */
-  complete(projectId, key, { status, evidence = null, notes = null }) {
-    if (!Object.values(STATUS).includes(status)) throw new Error(`invalid status: ${status}`);
+  complete(projectId, key, { status, evidence = null, notes = null }) {    if (!Object.values(STATUS).includes(status)) throw new Error(`invalid status: ${status}`);
     if (status === STATUS.PASS && !evidence) {
       throw new Error('PASS بدون شواهد مجاز نیست (evidence required)');
     }
     this.db
       .prepare('UPDATE stages SET status = ?, evidence = ?, notes = ?, finished_at = ? WHERE project_id = ? AND key = ?')
       .run(status, evidence ? JSON.stringify(evidence) : null, notes, nowIso(), projectId, key);
+    return this.getStage(projectId, key);
+  }
+
+  /** Clears a stage so it can be executed again from scratch. */
+  reset(projectId, key) {
+    this.db
+      .prepare("UPDATE stages SET status = ?, evidence = NULL, notes = NULL, started_at = NULL, finished_at = NULL WHERE project_id = ? AND key = ?")
+      .run(STATUS.NOT_TESTED, projectId, key);
     return this.getStage(projectId, key);
   }
 

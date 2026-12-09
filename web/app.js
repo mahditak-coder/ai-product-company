@@ -96,6 +96,22 @@ async function loadEngines() {
     .join('');
 }
 
+async function loadIntegrations() {
+  const data = await api('/api/integrations');
+  const rows = [
+    ['SubQ API', data.subq.keyConfigured ? `کلید موجود • ${data.subq.lastCheck?.status || 'NOT TESTED'}` : 'BLOCKED • کلید تنظیم نشده'],
+    ['SubQ Base URL', data.subq.baseUrl],
+    ['SubQ Model', data.subq.defaultModel],
+    ['VS Code', data.vscode ? `${data.vscode.server} • ${data.vscode.running ? 'در حال اجرا' : 'متوقف'}` : 'در دسترس نیست'],
+    ['VS Code افزونه‌ها', data.vscode?.extensions?.join(', ') || 'هیچ'],
+    ['VS Code SubQ', data.vscode?.subqConfigured ? 'پیکربندی شده (کلید در SecretStorage)' : 'پیکربندی نشده'],
+    ['OpenCode Server', data.opencode.serverUrl]
+  ];
+  $('integrations').innerHTML = rows
+    .map(([k, v]) => `<div class="engine"><span>${esc(k)}</span><span>${esc(v)}</span></div>`)
+    .join('');
+}
+
 async function loadEvents() {
   const events = await api('/api/events?limit=20');
   $('events').innerHTML = events
@@ -140,5 +156,6 @@ $('projects').addEventListener('click', async (event) => {
 loadHealth();
 loadProjects();
 loadEngines();
+loadIntegrations();
 loadEvents();
 setInterval(loadHealth, 20000);

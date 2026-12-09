@@ -57,6 +57,7 @@ export class OpenCodeCliEngine {
       aborted: result.aborted,
       sessionId: parsed.sessionId || sessionId,
       text: parsed.text,
+      error: parsed.error,
       costUsd: parsed.costUsd,
       tokensIn: parsed.tokensIn,
       tokensOut: parsed.tokensOut,
@@ -85,7 +86,7 @@ function shellQuote(value) {
  * line-delimited JSON; we collect text, session id and usage tolerantly.
  */
 export function parseOpenCodeJson(stdout) {
-  const out = { text: '', sessionId: null, costUsd: 0, tokensIn: 0, tokensOut: 0 };
+  const out = { text: '', sessionId: null, costUsd: 0, tokensIn: 0, tokensOut: 0, error: null };
   const lines = String(stdout || '').split('\n').filter((l) => l.trim().startsWith('{'));
   for (const line of lines) {
     let event;
@@ -96,6 +97,10 @@ export function parseOpenCodeJson(stdout) {
     }
     const sid = event.sessionID || event.session_id || event.session?.id;
     if (sid) out.sessionId = sid;
+    if (event.type === 'error' || event.error) {
+      out.error = event.error?.message || event.message || 'engine error';
+      continue;
+    }
     const cost = event.cost ?? event.usage?.cost;
     if (typeof cost === 'number') out.costUsd += cost;
     const tin = event.tokens?.input ?? event.usage?.input_tokens;
@@ -105,7 +110,7 @@ export function parseOpenCodeJson(stdout) {
     const text = extractText(event);
     if (text) out.text += text;
   }
-  if (!out.text) out.text = String(stdout || '').trim();
+  if (!out.text && !out.error) out.text = String(stdout || '').trim();
   return out;
 }
 

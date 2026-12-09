@@ -9,10 +9,12 @@ const HELP = `
   company request "<درخواست>" [--name x] [--budget 25] [--run] [--engine id]
   company project list | status <id> | run <id> [--engine id] | resume <id> | stop <id>
   company test run <projectId>          اجرای واقعی تست‌های محصول و ثبت شاهد
-  company stage run|check <projectId> <stageKey> [--engine id]
+  company stage run|check|reset <projectId> <stageKey> [--engine id]
   company task list <projectId>
   company agents                        فهرست متخصص‌ها
   company models                        ارائه‌دهنده‌ها و مدل‌ها
+  company subq status|models|test|login|logout
+  company vscode status|setup|open|stop  VS Code / code-server
   company engines                       وضعیت موتورهای کدنویسی
   company memory [--kind x] [--query q]
   company approve list | decide <id> approve|reject
@@ -148,6 +150,11 @@ export async function main(argv = process.argv.slice(2)) {
       }
       case 'stage': {
         const company = createCompany();
+        if (sub === 'reset') {
+          const result = company.orchestrator.resetStage(rest[0], rest[1]);
+          asJson ? json(result) : clog(`${result.name}: ${result.status}`);
+          return 0;
+        }
         if (sub === 'check') {
           const result = await company.orchestrator.checkStage(rest[0], rest[1]);
           asJson ? json(result) : clog(`${result.name}: ${result.status}`);
@@ -182,6 +189,128 @@ export async function main(argv = process.argv.slice(2)) {
             clog(`${p.name} (${p.id}) key=${p.apiKeyRef}`);
             table(['مدل', 'وظایف', 'قیمت ورودی/خروجی'], p.models.map((m) => [m.id, (m.tasks || []).join(','), `${m.inputPer1k || 0}/${m.outputPer1k || 0}`]));
           }
+        return 0;
+      }
+      case 'subq': {
+        const company = createCompany();
+        const { SUBQ_KNOWN_MODELS, SUBQ_BASE_URL } = await import('../models/subq.mjs');
+        const keyPresent = company.subq.hasKey();
+        if (sub === 'login') {
+          const { readSecret } = await import('./secret-input.mjs');
+          const key = await readSecret('SubQ API key (ورودی نمایش داده نمی‌شود): ');
+          if (!key) throw new Error('کلید خالی است');
+          company.vault.set('SUBQ_API_KEY', key);
+          company.subq.apiKey = key;
+          try {
+            const models = await company.subq.listModels();
+            company.integrations.set('subq', { status: 'PASS', detail: `${models.length} مدل از /v1/models` });
+            clog('کلید در vault (0600) ذخیره شد و اتصال تأیید شد.');
+            table(['مدل'], models.map((m) => [m.id]));
+          } catch (err) {
+            company.integrations.set('subq', { status: 'FAIL', detail: err.message });
+            cerr(`کلید ذخیره شد اما اتصال ناموفق: ${err.message}`);
+            return 1;
+          }
+          return 0;
+        }
+        if (sub === 'logout') {
+          company.vault.remove('SUBQ_API_KEY');
+          company.integrations.set('subq', { status: 'NOT TESTED', detail: 'کلید حذف شد' });
+          clog('کلید SubQ حذف شد.');
+          return 0;
+        }
+        if (sub === 'models' || sub === 'test') {
+          if (!keyPresent) {
+            company.integrations.set('subq', { status: 'BLOCKED', detail: 'SUBQ_API_KEY تنظیم نشده' });
+            cwarn('کلید SubQ موجود نیست. وضعیت: BLOCKED');
+            clog('راه‌های تنظیم (هیچ کلید جعلی ساخته نمی‌شود):');
+            clog('  1) export SUBQ_API_KEY=...   (فقط در شل محلی)');
+            clog('  2) node bin/company.mjs subq login   (ذخیره امن در vault با دسترسی 0600)');
+            clog('کلید را از https://console.subq.ai/api-keys بگیرید.');
+            if (sub === 'models') table(['مدل مستندشده', 'نام'], SUBQ_KNOWN_MODELS.map((m) => [m.id, m.name]));
+            return 0;
+          }
+          try {
+            if (sub === 'models') {
+              const models = await company.subq.listModels();
+              company.integrations.set('subq', { status: 'PASS', detail: `${models.length} مدل از /v1/models` });
+              asJson ? json(models) : table(['مدل', 'نام'], models.map((m) => [m.id, m.name || m.id]));
+            } else {
+              const model = flags.model || 'subq-savant-latest';
+              const result = await company.subq.chat({
+                model,
+                messages: [{ role: 'user', content: 'فقط این جمله را بنویس: اتصال SubQ برقرار است' }],
+                reasoningEffort: 'low',
+                maxTokens: 2048
+              });
+              company.integrations.set('subq', { status: 'PASS', detail: `پاسخ واقعی از ${result.model}` });
+              company.models.recordUsage({ provider: 'subq', model, tokensIn: result.usage.promptTokens, tokensOut: result.usage.completionTokens });
+              asJson ? json(result) : clog(`پاسخ: ${result.text}\nتوکن ورودی/خروجی: ${result.usage.promptTokens}/${result.usage.completionTokens}`);
+            }
+            return 0;
+          } catch (err) {
+            company.integrations.set('subq', { status: 'FAIL', detail: err.message });
+            cerr(`اتصال SubQ ناموفق: ${err.message}`);
+            return 1;
+          }
+        }
+        const status = company.integrations.get('subq');
+        const info = {
+          baseUrl: SUBQ_BASE_URL,
+          keyPresent,
+          keySource: keyPresent ? company.vault.list().find((s) => s.name === 'SUBQ_API_KEY')?.source || 'env' : null,
+          defaultModel: 'subq-savant-latest',
+          knownModels: SUBQ_KNOWN_MODELS.map((m) => m.id),
+          lastCheck: status
+        };
+        if (asJson) json(info);
+        else {
+          table(
+            ['مورد', 'مقدار'],
+            [
+              ['Base URL', SUBQ_BASE_URL],
+              ['کلید API', keyPresent ? `موجود (${info.keySource})` : 'موجود نیست'],
+              ['مدل پیش‌فرض', info.defaultModel],
+              ['آخرین بررسی', status ? `${status.status} - ${status.detail || ''}` : 'NOT TESTED']
+            ]
+          );
+        }
+        return 0;
+      }
+      case 'vscode': {
+        const company = createCompany();
+        const engine = company.engines.get('vscode');
+        if (sub === 'setup') {
+          const result = await engine.setupSubq();
+          asJson ? json(result) : table(['مورد', 'مقدار'], Object.entries(result).map(([k, v]) => [k, String(v)]));
+          return result.ok ? 0 : 1;
+        }
+        if (sub === 'open') {
+          const workspace = flags.workspace || company.config.root;
+          const result = await engine.startServer({ workspace, port: flags.port ? Number(flags.port) : undefined });
+          asJson ? json(result) : clog(`code-server: ${result.url}\nWorkspace: ${workspace}`);
+          return 0;
+        }
+        if (sub === 'stop') {
+          const result = await engine.stopServer();
+          asJson ? json(result) : clog(result.stopped ? `متوقف شد (pid ${result.pid})` : 'در حال اجرا نبود');
+          return 0;
+        }
+        const status = await engine.status();
+        if (asJson) json(status);
+        else {
+          table(
+            ['مورد', 'مقدار'],
+            [
+              ['نسخه', status.version || '-'],
+              ['وضعیت سرور', status.running ? `در حال اجرا (${status.port})` : 'متوقف'],
+              ['افزونه‌ها', status.extensions.join(', ') || 'هیچ'],
+              ['SubQ در تنظیمات', status.subqConfigured ? 'پیکربندی شده' : 'پیکربندی نشده'],
+              ['کلید API', 'در SecretStorage ویندوز/کاربر (نه در settings.json)'],
+              ['کنترل', status.control]
+            ]
+          );
+        }
         return 0;
       }
       case 'engines': {

@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SUBQ_DEFAULT_MODEL } from '../models/subq.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = path.resolve(HERE, '../../web');
@@ -79,6 +80,19 @@ export function createApiHandler(company) {
     ['POST', /^\/api\/approvals\/([^/]+)\/decide$/, async (m, body) => approvals.decide(m[1], body.status)],
     ['GET', /^\/api\/deliveries$/, async (_m, _b, query) => delivery.listDeliveries(query.get('projectId') || undefined)],
     ['POST', /^\/api\/deliveries\/([^/]+)\/verify$/, async (m) => delivery.verifyDelivery(m[1])],
+    ['GET', /^\/api\/integrations$/, async () => {
+      const vscode = engines.get('vscode');
+      return {
+        subq: {
+          keyConfigured: company.subq.hasKey(),
+          baseUrl: company.subq.baseUrl,
+          defaultModel: SUBQ_DEFAULT_MODEL,
+          lastCheck: company.integrations.get('subq')
+        },
+        vscode: vscode ? await vscode.status() : null,
+        opencode: { serverUrl: config.opencode.serverUrl }
+      };
+    }],
     ['GET', /^\/api\/events$/, async (_m, _b, query) => events.recent(Number(query.get('limit') || 50))],
     ['GET', /^\/api\/config$/, async () => ({
       host: config.host,

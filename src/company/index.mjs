@@ -9,6 +9,8 @@ import { checkCommand } from '../security/policy.mjs';
 import { DeliverySystem } from './delivery.mjs';
 import { Orchestrator } from './orchestrator.mjs';
 import { CEOAgent } from '../agents/ceo.mjs';
+import { SubQClient, SUBQ_KNOWN_MODELS } from '../models/subq.mjs';
+import { IntegrationStatus } from '../models/integration-status.mjs';
 
 /**
  * Composition root: builds one fully wired company instance.
@@ -30,8 +32,14 @@ export function createCompany(overrides = {}) {
   const delivery = new DeliverySystem({ db, config, events });
   const orchestrator = new Orchestrator({ db, config, engines, memory, modelManager: models, events, approvals, delivery });
   const ceo = new CEOAgent({ orchestrator, engines, memory, events, config });
+  const integrations = new IntegrationStatus(db);
+  const subq = new SubQClient({
+    apiKey: vault.get('SUBQ_API_KEY') || process.env.SUBQ_API_KEY || null,
+    baseUrl: config.subq?.baseUrl || 'https://api.subq.ai/v1',
+    timeoutMs: config.subq?.timeoutMs || 120000
+  });
 
-  return { config, db, events, memory, engines, models, approvals, vault, delivery, orchestrator, ceo, policy: checkCommand };
+  return { config, db, events, memory, engines, models, approvals, vault, delivery, orchestrator, ceo, policy: checkCommand, subq, integrations };
 }
 
 function defaultProviders() {
@@ -40,7 +48,8 @@ function defaultProviders() {
       id: 'subq',
       name: 'SubQ',
       apiKeyRef: 'SUBQ_API_KEY',
-      models: [{ id: 'subq-savant-1.4', name: 'SubQ Savant 1.4', tasks: ['planning', 'coding', 'research', 'review'], inputPer1k: 0, outputPer1k: 0 }]
+      baseUrl: 'https://api.subq.ai/v1',
+      models: SUBQ_KNOWN_MODELS.map((m) => ({ ...m, inputPer1k: 0, outputPer1k: 0 }))
     },
     {
       id: 'opencode',

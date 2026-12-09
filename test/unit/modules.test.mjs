@@ -71,3 +71,10 @@ test('opencode json parser collects text, session and usage', () => {
   assert.equal(parsed.tokensOut, 8);
   assert.ok(Math.abs(parsed.costUsd - 0.03) < 1e-9);
 });
+
+test('opencode json parser surfaces engine errors instead of treating them as text', () => {
+  const stdout = JSON.stringify({ type: 'error', sessionID: 'ses_2', error: { type: 'provider.no-route', message: 'Model unavailable: subq/x' } });
+  const parsed = parseOpenCodeJson(stdout);
+  assert.equal(parsed.text, '');
+  assert.match(parsed.error, /Model unavailable/);
+});

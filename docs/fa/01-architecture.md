@@ -29,8 +29,8 @@
 |---|---|---|
 | Core / DB | `src/core/` | پیکربندی، SQLite (`node:sqlite`)، رخدادها، شناسه‌ها، لاگ |
 | Memory | `src/memory/` | حافظه پایدار: تصمیم، درس، دانش، خطا، نتیجه تست |
-| Engines | `src/engines/` | `opencode-cli`، `opencode-api`، `vscode`، `claude-code` + Registry |
-| Models | `src/models/` | مدیریت ارائه‌دهنده، کلید، قیمت، مصرف، سقف بودجه |
+| Engines | `src/engines/` | `opencode-cli`، `opencode-api`، `vscode` (code-server) + `claude-code` (اختیاری، غیرالزامی) و Registry |
+| Models | `src/models/` | مدیریت ارائه‌دهنده، کلید، قیمت، مصرف، سقف بودجه، کلاینت SubQ و وضعیت یکپارچه‌سازی |
 | Agents | `src/agents/` | CEO و ۱۶ متخصص + استخدام بر اساس نوع پروژه |
 | Company | `src/company/` | Orchestrator، Workflow، Quality Gates، Delivery |
 | Security | `src/security/` | سیاست دستورات، پنهان‌سازی کلید، بودجه، تأیید انسانی |
@@ -50,6 +50,9 @@
 6. **کلیدها هرگز در Git یا لاگ نیستند**: در فایل `secrets.json` با دسترسی 600 یا متغیر محیطی نگه‌داری و در لاگ پنهان‌سازی می‌شوند.
 7. **تأیید انسانی** برای عملیات حساس: Push، انتشار عمومی، پرداخت، حذف داده.
 8. **بودجه**: هر پروژه سقف هزینه دارد؛ مصرف مدل ثبت می‌شود و عبور از سقف متوقف می‌کند.
+
+9. **مدل و موتور قابل تعویض**: SubQ Savant به‌عنوان یک Provider واقعی (OpenAI-compatible) در مدیر مدل‌ها ثبت می‌شود؛ OpenCode موتور اصلی توسعه است و VS Code (code-server) محیط توسعه و موتور مکمل. Claude Code اختیاری است و هیچ پیش‌نیاز یا وابستگی به کلید/اشتراک Claude وجود ندارد.
+10. **VS Code واقعی در Termux**: نسخه موجود code-server (VS Code OSS Web) است؛ ویرایشگر و ترمینال واقعی دارد، اما چت هوش مصنوعی آن به افزونه‌ای نیاز دارد که کلید را در SecretStorage بگیرد. مسیر رسمی Copilot Chat+BYOK در این نسخه وجود ندارد و به‌صورت صریح BLOCKED گزارش می‌شود.
 
 ## وضعیت مراحل در برابر واقعیت
 
