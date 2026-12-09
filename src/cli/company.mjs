@@ -199,16 +199,18 @@ export async function main(argv = process.argv.slice(2)) {
           const { readSecret } = await import('./secret-input.mjs');
           const key = await readSecret('SubQ API key (ورودی نمایش داده نمی‌شود): ');
           if (!key) throw new Error('کلید خالی است');
-          company.vault.set('SUBQ_API_KEY', key);
+          // Verify with the real API first; only a working key is stored.
           company.subq.apiKey = key;
           try {
             const models = await company.subq.listModels();
+            company.vault.set('SUBQ_API_KEY', key);
             company.integrations.set('subq', { status: 'PASS', detail: `${models.length} مدل از /v1/models` });
-            clog('کلید در vault (0600) ذخیره شد و اتصال تأیید شد.');
+            clog('کلید تأیید و در vault با دسترسی 0600 ذخیره شد.');
             table(['مدل'], models.map((m) => [m.id]));
           } catch (err) {
+            company.subq.apiKey = null;
             company.integrations.set('subq', { status: 'FAIL', detail: err.message });
-            cerr(`کلید ذخیره شد اما اتصال ناموفق: ${err.message}`);
+            cerr(`اتصال ناموفق بود؛ کلید ذخیره نشد: ${err.message}`);
             return 1;
           }
           return 0;
