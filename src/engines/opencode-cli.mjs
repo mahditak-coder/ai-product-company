@@ -42,8 +42,11 @@ export class OpenCodeCliEngine {
     const { prompt, workdir = process.cwd(), sessionId = null, model = '', agent = '', timeoutMs } = task;
     const built = this.buildArgs({ prompt, sessionId, workdir, model, agent });
     const key = sessionId || `run-${Date.now()}-${Math.random().toString(16).slice(2, 8)}`;
-    const promise = runCommand(built.command, { cwd: workdir, timeoutMs: timeoutMs || this.timeoutMs });
-    this.running.set(key, promise);
+    const promise = runCommand(built.command, {
+      cwd: workdir,
+      timeoutMs: timeoutMs || this.timeoutMs,
+      onSpawn: (handle) => this.running.set(key, handle)
+    });
     const result = await promise;
     this.running.delete(key);
     const parsed = parseOpenCodeJson(result.stdout);
@@ -51,6 +54,7 @@ export class OpenCodeCliEngine {
       ok: result.ok,
       code: result.code,
       timedOut: result.timedOut,
+      aborted: result.aborted,
       sessionId: parsed.sessionId || sessionId,
       text: parsed.text,
       costUsd: parsed.costUsd,
@@ -61,8 +65,12 @@ export class OpenCodeCliEngine {
     };
   }
 
+  /** Immediately kills every running OpenCode process started by this engine. */
   async stop() {
-    return { stopped: false, reason: 'CLI engine stops via process timeout; use opencode-api engine for per-session interrupt' };
+    const handles = [...this.running.values()];
+    for (const handle of handles) handle.abort();
+    this.running.clear();
+    return { stopped: handles.length > 0, killed: handles.length };
   }
 }
 

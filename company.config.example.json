@@ -1,0 +1,30 @@
+{
+  "host": "127.0.0.1",
+  "port": 4123,
+  "maxConcurrentAgents": 2,
+  "defaultProjectBudgetUsd": 25,
+  "requireApprovalFor": ["git_push", "publish", "payment", "data_delete", "external_post"],
+  "opencode": {
+    "mode": "cli",
+    "bin": "opencode",
+    "serverUrl": "http://127.0.0.1:52031",
+    "serverPasswordEnv": "OPENCODE_SERVER_PASSWORD",
+    "model": "",
+    "agent": ""
+  },
+  "vscode": {
+    "mode": "manual",
+    "codeServerBin": "code-server",
+    "workspace": ""
+  },
+  "modelProviders": [
+    {
+      "id": "subq",
+      "name": "SubQ",
+      "apiKeyRef": "SUBQ_API_KEY",
+      "models": [
+        { "id": "subq-savant-1.4", "name": "SubQ Savant 1.4", "tasks": ["planning", "coding", "research", "review"], "inputPer1k": 0, "outputPer1k": 0 }
+      ]
+    }
+  ]
+}

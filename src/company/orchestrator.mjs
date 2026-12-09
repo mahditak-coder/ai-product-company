@@ -271,14 +271,12 @@ export class Orchestrator {
   }
 
   stopProject(projectId) {
-    const entry = this.running.get(projectId);
-    if (entry) {
-      entry.abort = true;
-      this.running.delete(projectId);
-    }
+    const engine = this.engines.primary();
+    const engineStop = engine?.stop ? engine.stop() : { stopped: false };
+    this.running.delete(projectId);
     this.updateProject(projectId, { status: 'stopped' });
     this.events.emit({ scope: 'project', projectId, level: 'warn', message: 'توقف پروژه درخواست شد' });
-    return { stopped: true };
+    return { stopped: true, engine: engine?.id || null, engineStop };
   }
 
   status(projectId) {

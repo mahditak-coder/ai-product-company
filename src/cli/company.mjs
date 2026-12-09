@@ -15,6 +15,7 @@ const HELP = `
   company engines                       وضعیت موتورهای کدنویسی
   company memory [--kind x] [--query q]
   company approve list | decide <id> approve|reject
+  company shell "<command>" [--project id]  اجرای کنترل‌شده دستور
   company secrets list | set <NAME> <VALUE> | remove <NAME>
   company delivery list [projectId] | verify <deliveryId>
   company serve [--port 4123]           داشبورد و API فارسی
@@ -181,6 +182,23 @@ export async function main(argv = process.argv.slice(2)) {
         const items = company.memory.recall({ kind: flags.kind, query: flags.query, limit: Number(flags.limit || 20) });
         asJson ? json(items) : table(['نوع', 'عنوان', 'تاریخ'], items.map((m) => [m.kind, m.title, m.createdAt.slice(0, 19)]));
         return 0;
+      }
+      case 'shell': {
+        const company = createCompany();
+        const { guardedShell } = await import('../security/guarded-shell.mjs');
+        const command = [sub, ...rest].filter(Boolean).join(' ');
+        const result = await guardedShell(command, { approvals: company.approvals, projectId: flags.project || null });
+        if (asJson) json(result);
+        else {
+          if (result.decision === 'approval_required') cwarn(`نیازمند تأیید انسان است. شناسه درخواست: ${result.approval?.id}`);
+          else if (result.decision === 'deny') cerr(`مسدود: ${result.reason}`);
+          else {
+            if (result.stdout) console.log(result.stdout);
+            if (result.stderr) console.error(result.stderr);
+            clog(`کد خروج: ${result.code}`);
+          }
+        }
+        return result.decision === 'deny' ? 1 : 0;
       }
       case 'approve': {
         const company = createCompany();
