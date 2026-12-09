@@ -129,8 +129,9 @@ CREATE TABLE IF NOT EXISTS integrations (
 export function openDatabase(dbPath) {
   if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(dbPath), { recursive: true });
   const db = new DatabaseSync(dbPath);
-  db.exec(SCHEMA);
+  // Wait for a concurrent writer before touching the schema (WAL switch needs a lock).
   db.exec('PRAGMA busy_timeout = 5000;');
+  db.exec(SCHEMA);
   return db;
 }
 
