@@ -50,8 +50,11 @@ export class QualityGates {
       const file = findFile(workspace, ['feasibility.md', 'feasibility.json']);
       if (!file) return { status: STATUS.FAIL, notes: 'سند امکان‌سنجی یافت نشد' };
       const content = fs.readFileSync(file, 'utf8');
-      const verdict = /(امکان‌پذیر|feasible|GO\b)/i.test(content) && !/(غیرامکان‌پذیر|not feasible|NO-GO)/i.test(content);
-      return { status: verdict ? STATUS.PASS : STATUS.FAIL, evidence: { file: rel(workspace, file), verdict } };
+      const { verdict, decision, negative, positive } = readFeasibilityVerdict(content);
+      return {
+        status: verdict ? STATUS.PASS : STATUS.FAIL,
+        evidence: { file: rel(workspace, file), verdict, decision: decision.slice(0, 200), positive, negative }
+      };
     });
 
     this.register('code_built', ({ workspace }) => {
@@ -135,8 +138,29 @@ function evidenceGate(gate) {
   };
 }
 
-function walk(dir, limit = 5000) {
-  const out = [];
+/**
+ * Reads the feasibility decision from a document.
+ * A mention of "Go/No-Go" criteria is not a verdict; only explicit decision
+ * lines (تصمیم/نتیجه/Decision/Verdict) count. Falls back to overall wording.
+ */
+export function readFeasibilityVerdict(content) {
+  const text = String(content || '');
+  const lines = text.split('\n');
+  const isDecisionLine = (line) =>
+    /(تصمیم|نتیجه|حکم|decision|verdict)/i.test(line) && /(go|no-go|امکان‌پذیر|feasible)/i.test(line);
+  const decisionLines = lines.filter(isDecisionLine);
+  const negRe = /(no-go|غیرامکان‌پذیر|غیر امکان‌پذیر|not feasible)/i;
+  const posRe = /(go\b|امکان‌پذیر|feasible)/i;
+  const negative = decisionLines.some((l) => negRe.test(l));
+  const positive = decisionLines.some((l) => posRe.test(l) && !negRe.test(l));
+  const decision = decisionLines.join(' | ');
+  let verdict;
+  if (decisionLines.length) verdict = positive && !negative;
+  else verdict = posRe.test(text) && !negRe.test(text);
+  return { verdict, decision, negative, positive };
+}
+
+function walk(dir, limit = 5000) {  const out = [];
   if (!dir || !fs.existsSync(dir)) return out;
   const stack = [dir];
   while (stack.length && out.length < limit) {

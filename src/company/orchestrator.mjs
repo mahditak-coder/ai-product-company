@@ -224,6 +224,19 @@ export class Orchestrator {
     return { notes: null };
   }
 
+  /** Re-evaluates a stage's quality gate against existing workspace evidence (no model call). */
+  async checkStage(projectId, stageKey) {
+    const project = this.getProject(projectId);
+    if (!project) throw new Error(`project not found: ${projectId}`);
+    const stage = this.workflow.getStage(projectId, stageKey);
+    const def = STAGES.find((s) => s.key === stageKey);
+    if (!stage || !def) throw new Error(`stage not found: ${stageKey}`);
+    const gateResult = await this.gates.evaluate(def.gate, { project, workspace: project.workspace, stage });
+    const result = this.workflow.complete(projectId, stageKey, { status: gateResult.status, evidence: gateResult.evidence, notes: gateResult.notes });
+    this.events.emit({ scope: 'stage', projectId, message: `بازبینی دروازه «${stage.name}»: ${gateResult.status}` });
+    return result;
+  }
+
   recordStageMemory(projectId, stage, result) {
     this.memory.remember({
       kind: result.status === STATUS.PASS ? 'knowledge' : 'error',
@@ -235,11 +248,15 @@ export class Orchestrator {
   }
 
   /** Runs all 16 stages sequentially, stopping a project's chain on FAIL. */
-  async runProject(projectId, { engineId = null, model = null } = {}) {
+  async runProject(projectId, { engineId = null, model = null, resume = false } = {}) {
     const project = this.getProject(projectId);
     if (!project) throw new Error(`project not found: ${projectId}`);
     const results = [];
     for (const stage of STAGES) {
+      if (resume) {
+        const existing = this.workflow.getStage(projectId, stage.key);
+        if (existing?.status === STATUS.PASS) continue;
+      }
       const result = await this.runStage(projectId, stage.key, { engineId, model });
       results.push(result);
       if (result.status === STATUS.FAIL || result.status === STATUS.BLOCKED) {
@@ -247,12 +264,18 @@ export class Orchestrator {
         break;
       }
     }
-    const allPass = results.length === STAGES.length && results.every((r) => r.status === STATUS.PASS);
+    const allStages = this.workflow.getStages(projectId);
+    const allPass = allStages.every((s) => s.status === STATUS.PASS);
     if (allPass) {
       this.updateProject(projectId, { status: 'delivered' });
       await this.delivery?.createDelivery(projectId);
     }
     return { project: this.getProject(projectId), results };
+  }
+
+  /** Continues from the first stage that is not PASS. */
+  async resumeProject(projectId, options = {}) {
+    return this.runProject(projectId, { ...options, resume: true });
   }
 
   /** Runs many requests with a bounded concurrency (Termux memory limits). */

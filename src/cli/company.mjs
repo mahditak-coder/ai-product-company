@@ -7,8 +7,8 @@ const HELP = `
 
   company audit                         بررسی واقعی محیط و موتورها
   company request "<درخواست>" [--name x] [--budget 25] [--run] [--engine id]
-  company project list | status <id> | run <id> [--engine id] | stop <id>
-  company stage run <projectId> <stageKey> [--engine id]
+  company project list | status <id> | run <id> [--engine id] | resume <id> | stop <id>
+  company stage run|check <projectId> <stageKey> [--engine id]
   company task list <projectId>
   company agents                        فهرست متخصص‌ها
   company models                        ارائه‌دهنده‌ها و مدل‌ها
@@ -122,8 +122,9 @@ export async function main(argv = process.argv.slice(2)) {
             table(['مرحله', 'وضعیت'], status.stages.stages.map((s) => [s.name, s.status]));
             clog(`هزینه: ${status.project.spentUsd.toFixed(2)}$ از ${status.project.budgetUsd}$`);
           }
-        } else if (sub === 'run') {
-          const result = await company.orchestrator.runProject(rest[0], { engineId: flags.engine, model: flags.model });
+        } else if (sub === 'run' || sub === 'resume') {
+          const runner = sub === 'resume' ? company.orchestrator.resumeProject.bind(company.orchestrator) : company.orchestrator.runProject.bind(company.orchestrator);
+          const result = await runner(rest[0], { engineId: flags.engine, model: flags.model });
           asJson ? json(result) : result.results.forEach((r) => clog(`${r.name}: ${r.status}`));
           if (!asJson) printReport(company.ceo.report(rest[0]));
         } else if (sub === 'stop') {
@@ -133,7 +134,12 @@ export async function main(argv = process.argv.slice(2)) {
       }
       case 'stage': {
         const company = createCompany();
-        if (sub !== 'run') throw new Error('استفاده: company stage run <projectId> <stageKey>');
+        if (sub === 'check') {
+          const result = await company.orchestrator.checkStage(rest[0], rest[1]);
+          asJson ? json(result) : clog(`${result.name}: ${result.status}`);
+          return 0;
+        }
+        if (sub !== 'run') throw new Error('استفاده: company stage run|check <projectId> <stageKey>');
         const result = await company.orchestrator.runStage(rest[0], rest[1], { engineId: flags.engine, model: flags.model });
         asJson ? json(result) : clog(`${result.name}: ${result.status}`);
         return 0;
