@@ -3,6 +3,7 @@ import path from 'node:path';
 import { newId, nowIso, slugify } from '../core/ids.mjs';
 import { STAGES, STATUS, Workflow } from './workflow.mjs';
 import { QualityGates } from './quality-gates.mjs';
+import { runProjectTests } from './test-runner.mjs';
 import { agentsForProductType, CEO } from '../agents/catalog.mjs';
 
 /**
@@ -237,6 +238,29 @@ export class Orchestrator {
     return result;
   }
 
+  /** Executes the project's real test suite and stores evidence, then re-checks the testing gate. */
+  async executeProjectTests(projectId) {
+    const project = this.getProject(projectId);
+    if (!project) throw new Error(`project not found: ${projectId}`);
+    const report = await runProjectTests(project.workspace);
+    this.memory.remember({
+      kind: 'test_result',
+      projectId,
+      title: `اجرای تست: ${report.ok ? 'موفق' : 'ناموفق'}`,
+      content: JSON.stringify(report),
+      tags: ['test', report.ok ? 'pass' : 'fail']
+    });
+    this.events.emit({
+      scope: 'test',
+      projectId,
+      level: report.ok ? 'info' : 'warn',
+      message: `تست‌های پروژه: ${report.passes ?? 0} موفق، ${report.failures ?? 0} ناموفق`,
+      data: { command: report.command, exitCode: report.exitCode }
+    });
+    const stage = await this.checkStage(projectId, 'testing');
+    return { report, stage };
+  }
+
   recordStageMemory(projectId, stage, result) {
     this.memory.remember({
       kind: result.status === STATUS.PASS ? 'knowledge' : 'error',
@@ -322,13 +346,24 @@ function deriveName(request) {
 
 function buildInstruction(stageKey, project) {
   const role = STAGES.find((s) => s.key === stageKey)?.roles[0];
+  let extra = '';
+  if (stageKey === 'fixes') {
+    const report = path.join(project.workspace, 'test-results.json');
+    const log = path.join(project.workspace, 'test-output.log');
+    const parts = [];
+    if (fs.existsSync(report)) parts.push(`خلاصه نتیجه تست (test-results.json):\n${fs.readFileSync(report, 'utf8').slice(0, 3000)}`);
+    if (fs.existsSync(log)) parts.push('فایل test-output.log در پوشه پروژه شامل خطاهای کامل تست است؛ آن را بخوان.');
+    extra = parts.length
+      ? `\n${parts.join('\n\n')}\nتمام تست‌های ناموفق را با اصلاح واقعی کد محصول رفع کن و در fixes.md بنویس چه چیزی اصلاح شد.`
+      : '';
+  }
   return `تو در نقش «${role}» در یک شرکت نرم‌افزاری هوشمند کار می‌کنی.
 پروژه: ${project.name}
 درخواست کاربر: ${project.request}
 مرحله فعلی: ${stageKey}
 فایل‌های موجود در پوشه کاری را بررسی کن. خروجی این مرحله را به‌صورت سند یا کد واقعی در پوشه پروژه بنویس
 (برای اسناد از نام‌گذاری آشکار مثل needs.md، market-research.md، competitors.md، feasibility.md، product-spec.md، architecture.md، plan.md، review.md، fixes.md استفاده کن).
-ادعای موفقیت بدون شاهد نکن. پاسخ نهایی را فارسی و شناسه‌های فنی را انگلیسی بنویس.`;
+ادعای موفقیت بدون شاهد نکن. پاسخ نهایی را فارسی و شناسه‌های فنی را انگلیسی بنویس.${extra}`;
 }
 
 function taskTypeForStage(stageKey) {

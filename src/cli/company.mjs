@@ -8,6 +8,7 @@ const HELP = `
   company audit                         بررسی واقعی محیط و موتورها
   company request "<درخواست>" [--name x] [--budget 25] [--run] [--engine id]
   company project list | status <id> | run <id> [--engine id] | resume <id> | stop <id>
+  company test run <projectId>          اجرای واقعی تست‌های محصول و ثبت شاهد
   company stage run|check <projectId> <stageKey> [--engine id]
   company task list <projectId>
   company agents                        فهرست متخصص‌ها
@@ -131,6 +132,19 @@ export async function main(argv = process.argv.slice(2)) {
           json(company.orchestrator.stopProject(rest[0]));
         } else throw new Error(`زیردستور ناشناخته: ${sub}`);
         return 0;
+      }
+      case 'test': {
+        const company = createCompany();
+        if (sub !== 'run') throw new Error('استفاده: company test run <projectId>');
+        const { report, stage } = await company.orchestrator.executeProjectTests(rest[0]);
+        if (asJson) json({ report, stage });
+        else {
+          table(
+            ['دستور', 'تست', 'موفق', 'ناموفق', 'کد خروج', 'وضعیت مرحله'],
+            [[report.command || '-', report.tests, report.passes, report.failures, report.exitCode, stage.status]]
+          );
+        }
+        return report.ok ? 0 : 1;
       }
       case 'stage': {
         const company = createCompany();
