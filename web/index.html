@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>شرکت نرم‌افزاری هوشمند</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>شرکت نرم‌افزاری هوشمند</h1>
+      <div id="health" class="badge">در حال اتصال…</div>
+    </header>
+
+    <main>
+      <section class="card">
+        <h2>درخواست محصول جدید</h2>
+        <form id="request-form">
+          <textarea id="request" rows="3" placeholder="محصول مورد نظر را توصیف کنید…" required></textarea>
+          <div class="row">
+            <input id="name" placeholder="نام پروژه (اختیاری)" />
+            <input id="budget" type="number" min="0" step="1" placeholder="بودجه دلاری" />
+            <button type="submit">ثبت درخواست</button>
+          </div>
+        </form>
+        <pre id="request-result" class="output" hidden></pre>
+      </section>
+
+      <section class="card">
+        <h2>پروژه‌ها</h2>
+        <table>
+          <thead><tr><th>شناسه</th><th>نام</th><th>نوع</th><th>وضعیت</th><th>هزینه</th><th>عملیات</th></tr></thead>
+          <tbody id="projects"><tr><td colspan="6">در حال بارگذاری…</td></tr></tbody>
+        </table>
+      </section>
+
+      <section class="card" id="detail-card" hidden>
+        <h2>جزئیات پروژه</h2>
+        <div id="detail"></div>
+      </section>
+
+      <section class="card">
+        <h2>موتورهای کدنویسی</h2>
+        <div id="engines">در حال بررسی…</div>
+      </section>
+
+      <section class="card">
+        <h2>رویدادهای اخیر</h2>
+        <ul id="events" class="events"></ul>
+      </section>
+    </main>
+    <footer>داده‌های این داشبورد مستقیماً از سرور محلی شرکت خوانده می‌شود.</footer>
+    <script src="/app.js"></script>
+  </body>
+</html>

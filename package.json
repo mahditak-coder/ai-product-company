@@ -1,0 +1,21 @@
+{
+  "name": "ai-product-company",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Autonomous modular AI software company orchestrating OpenCode and specialist agents.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "bin": {
+    "company": "./bin/company.mjs"
+  },
+  "scripts": {
+    "start": "node bin/company.mjs serve",
+    "test": "node --test test/",
+    "test:unit": "node --test test/unit/",
+    "test:integration": "node --test test/integration/",
+    "audit": "node bin/company.mjs audit"
+  },
+  "license": "UNLICENSED"
+}

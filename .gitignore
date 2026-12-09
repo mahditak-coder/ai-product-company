@@ -1,0 +1,13 @@
+node_modules/
+company-data/
+projects/
+deliveries/
+*.log
+.env
+.env.*
+secrets.json
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+coverage/
