@@ -45,6 +45,9 @@ node bin/company.mjs serve --port 4123
 | `company agents` | مدیرعامل و متخصص‌ها |
 | `company engines` | وضعیت OpenCode / VS Code / Claude Code |
 | `company models` | ارائه‌دهنده‌ها و مدل‌ها |
+| `company subq status\|models\|test\|login` | اتصال SubQ و آزمون واقعی API |
+| `company vscode status\|setup\|open\|stop` | VS Code / code-server |
+| `company test run <id>` | اجرای واقعی تست‌های محصول و ثبت شاهد |
 | `company memory` | حافظه شرکت |
 | `company approve list` | صف تأییدهای انسانی |
 | `company secrets list` | نام رازها (مقدار هرگز نمایش داده نمی‌شود) |
