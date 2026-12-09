@@ -107,7 +107,17 @@ export class QualityGates {
       return { status: ok ? STATUS.PASS : STATUS.FAIL, evidence: { readme: readme && rel(workspace, readme), pricing } };
     });
 
-    this.register('delivery_manifest', ({ workspace }) => {
+    this.register('delivery_manifest', ({ workspace, projectId, delivery }) => {
+      if (delivery && projectId) {
+        const existing = delivery.listDeliveries(projectId);
+        if (existing.length) {
+          const verified = delivery.verifyDelivery(existing[0].id);
+          return {
+            status: verified.ok ? STATUS.PASS : STATUS.FAIL,
+            evidence: { deliveryId: existing[0].id, version: existing[0].version, checked: verified.checked, ok: verified.ok }
+          };
+        }
+      }
       const manifest = findFile(workspace, ['delivery-manifest.json']);
       if (!manifest) return { status: STATUS.FAIL, notes: 'delivery-manifest.json یافت نشد' };
       const data = JSON.parse(fs.readFileSync(manifest, 'utf8'));

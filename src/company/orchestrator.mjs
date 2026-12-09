@@ -4,6 +4,7 @@ import { newId, nowIso, slugify } from '../core/ids.mjs';
 import { STAGES, STATUS, Workflow } from './workflow.mjs';
 import { QualityGates } from './quality-gates.mjs';
 import { runProjectTests } from './test-runner.mjs';
+import { buildArtifact, writeChecksums } from './builder.mjs';
 import { agentsForProductType, CEO } from '../agents/catalog.mjs';
 
 /**
@@ -154,7 +155,18 @@ export class Orchestrator {
       }
     }
 
-    const gateResult = await this.gates.evaluate(def.gate, { project, workspace: project.workspace, stage });
+    if (status !== STATUS.BLOCKED) {
+      const post = await this.postStageActions(project, stageKey);
+      if (post.note) notes = [notes, post.note].filter(Boolean).join(' | ');
+    }
+
+    const gateResult = await this.gates.evaluate(def.gate, {
+      project,
+      projectId,
+      workspace: project.workspace,
+      stage,
+      delivery: this.delivery
+    });
     if (status !== STATUS.BLOCKED) status = gateResult.status;
     const evidence = { ...gateResult.evidence, notes: gateResult.notes, engine: engine?.id || null };
     const finalStage = this.workflow.complete(projectId, stageKey, { status, evidence, notes: notes || gateResult.notes });
@@ -167,6 +179,35 @@ export class Orchestrator {
       data: { stage: stageKey, evidence }
     });
     return finalStage;
+  }
+
+  /**
+   * Deterministic company actions that guarantee real deliverables for stages
+   * that must end in a physical artifact, hash list or delivery package.
+   * Agents do the creative work; the company guarantees the evidence.
+   */
+  async postStageActions(project, stageKey) {
+    try {
+      if (stageKey === 'build') {
+        const result = await buildArtifact(project.workspace);
+        return { note: result.ok ? `artifact: ${result.artifacts?.[0]?.file || 'موجود'}` : `ساخت خروجی ناموفق: ${result.reason}` };
+      }
+      if (stageKey === 'packaging') {
+        const result = writeChecksums(project.workspace);
+        return { note: result.ok ? `checksums: ${result.count ?? 'موجود'}` : `هش‌گذاری ناموفق: ${result.reason}` };
+      }
+      if (stageKey === 'delivery') {
+        const existing = this.delivery.listDeliveries(project.id);
+        if (!existing.length) {
+          const created = await this.delivery.createDelivery(project.id);
+          return { note: `بسته تحویل: ${created.id} (${created.files} فایل)` };
+        }
+        return { note: `بسته تحویل موجود: ${existing[0].id}` };
+      }
+    } catch (err) {
+      return { note: `اقدام خودکار مرحله ناموفق: ${err.message}` };
+    }
+    return {};
   }
 
   async executeStageTasks({ project, stage, def, engine, model }) {
@@ -292,7 +333,7 @@ export class Orchestrator {
     const allPass = allStages.every((s) => s.status === STATUS.PASS);
     if (allPass) {
       this.updateProject(projectId, { status: 'delivered' });
-      await this.delivery?.createDelivery(projectId);
+      if (!this.delivery.listDeliveries(projectId).length) await this.delivery?.createDelivery(projectId);
     }
     return { project: this.getProject(projectId), results };
   }
