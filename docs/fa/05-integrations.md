@@ -27,7 +27,7 @@
 | مسیر | وضعیت | دلیل |
 |---|---|---|
 | شرکت → SubQ | **BLOCKED** | در محیط هیچ `SUBQ_API_KEY` موجود نیست (نه در env، نه در vault). پیاده‌سازی کامل است؛ آزمون واقعی نیازمند کلید است. |
-| OpenCode → SubQ | **PASS** | اجرای واقعی `opencode run --model subq/subq-savant-1.4` با پاسخ مدل (پروتکل SubQ داخلی OpenCode با اعتبار خود OpenCode). |
+| OpenCode → SubQ | **PASS با محدودیت** | `opencode run --model subq/subq-savant-1.4` پاسخ واقعی مدل داد. در اجرای طولانی عامل، سرویس SubQ برای `POST /v1/responses` خطای HTTP 403 برگرداند (محدودیت اعتبار/دسترسی مدل در محیط). پروژه آزمایشی با `opencode/subq-savant-1.4-free` ادامه یافت. |
 | VS Code → SubQ | **BLOCKED** | افزونه پیکربندی شد، اما بدون کلید API چت اجرا نمی‌شود؛ ورود کلید در SecretStorage VS Code انجام نشده. |
 
 ## VS Code
