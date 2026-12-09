@@ -127,7 +127,8 @@ test('budget cap blocks execution instead of overspending', async () => {
 test('http api serves health, projects and static dashboard', async () => {
   const dir = tmpDir();
   const company = createCompany({ root: dir, dataDir: path.join(dir, 'data'), dbPath: ':memory:' });
-  company.ceo.intake('یک وب‌اپلیکیشن نمونه', { name: 'API Demo' });
+  company.engines.register(new FakeEngine());
+  const intake = company.ceo.intake('یک وب‌اپلیکیشن نمونه', { name: 'API Demo' });
   const { server, port } = await startServer(company, { port: 0 });
   try {
     const base = `http://127.0.0.1:${port}`;
@@ -143,6 +144,21 @@ test('http api serves health, projects and static dashboard', async () => {
       })
     ).json();
     assert.equal(created.data.productType, 'wordpress');
+
+    // long project runs are background jobs, never blocking the HTTP request
+    const started = await (
+      await fetch(`${base}/api/projects/${intake.project.id}/run`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ engineId: 'fake' }) })
+    ).json();
+    assert.equal(started.data.status, 'running');
+    let job;
+    for (let i = 0; i < 100; i++) {
+      job = (await (await fetch(`${base}/api/jobs/${started.data.id}`)).json()).data;
+      if (job.status !== 'running') break;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.equal(job.status, 'done');
+    assert.equal(job.result.report.status, 'delivered');
+
     const html = await (await fetch(`${base}/`)).text();
     assert.match(html, /شرکت نرم‌افزاری هوشمند/);
     const missing = await fetch(`${base}/api/nope`);

@@ -12,6 +12,31 @@ const WEB_ROOT = path.resolve(HERE, '../../web');
  */
 export function createApiHandler(company) {
   const { orchestrator, ceo, memory, models, engines, approvals, delivery, events, config } = company;
+  const jobs = new Map();
+
+  function startJob(kind, projectId, work) {
+    const id = `job_${Date.now().toString(36)}_${Math.random().toString(16).slice(2, 8)}`;
+    const job = { id, kind, projectId, status: 'running', startedAt: new Date().toISOString(), finishedAt: null, result: null, error: null };
+    jobs.set(id, job);
+    Promise.resolve()
+      .then(work)
+      .then((result) => Object.assign(job, { status: 'done', result, finishedAt: new Date().toISOString() }))
+      .catch((err) => Object.assign(job, { status: 'failed', error: err.message, finishedAt: new Date().toISOString() }));
+    return { id, kind, projectId, status: job.status };
+  }
+
+  function jobView(job) {
+    return {
+      id: job.id,
+      kind: job.kind,
+      projectId: job.projectId,
+      status: job.status,
+      startedAt: job.startedAt,
+      finishedAt: job.finishedAt,
+      error: job.error,
+      result: job.status === 'done' ? job.result : null
+    };
+  }
 
   const routes = [
     ['GET', /^\/api\/health$/, async () => ({ ok: true, name: 'AI Product Company', time: new Date().toISOString(), platform: process.platform })],
@@ -19,11 +44,21 @@ export function createApiHandler(company) {
     ['POST', /^\/api\/projects$/, async (_m, body) => ceo.intake(body.request, { name: body.name, budgetUsd: body.budgetUsd })],
     ['GET', /^\/api\/projects\/([^/]+)$/, async (m) => orchestrator.getProject(m[1])],
     ['GET', /^\/api\/projects\/([^/]+)\/status$/, async (m) => orchestrator.status(m[1])],
-    ['POST', /^\/api\/projects\/([^/]+)\/run$/, async (m, body) => {
+    ['POST', /^\/api\/projects\/([^/]+)\/run$/, async (m, body) => startJob('project_run', m[1], async () => {
       const result = await orchestrator.runProject(m[1], { engineId: body.engineId, model: body.model });
       return { project: result.project, results: result.results.map((r) => ({ name: r.name, status: r.status })), report: ceo.report(m[1]) };
+    })],
+    ['POST', /^\/api\/projects\/([^/]+)\/resume$/, async (m, body) => startJob('project_resume', m[1], async () => {
+      const result = await orchestrator.resumeProject(m[1], { engineId: body.engineId, model: body.model });
+      return { project: result.project, results: result.results.map((r) => ({ name: r.name, status: r.status })), report: ceo.report(m[1]) };
+    })],
+    ['POST', /^\/api\/projects\/([^/]+)\/stages\/([^/]+)\/run$/, async (m, body) => startJob('stage_run', m[1], async () => orchestrator.runStage(m[1], m[2], { engineId: body.engineId, model: body.model }))],
+    ['GET', /^\/api\/jobs$/, async () => [...jobs.values()].map(jobView)],
+    ['GET', /^\/api\/jobs\/([^/]+)$/, async (m) => {
+      const job = jobs.get(m[1]);
+      if (!job) throw new Error('job not found');
+      return jobView(job);
     }],
-    ['POST', /^\/api\/projects\/([^/]+)\/stages\/([^/]+)\/run$/, async (m, body) => orchestrator.runStage(m[1], m[2], { engineId: body.engineId, model: body.model })],
     ['POST', /^\/api\/projects\/([^/]+)\/stop$/, async (m) => orchestrator.stopProject(m[1])],
     ['GET', /^\/api\/projects\/([^/]+)\/tasks$/, async (m) => orchestrator.listTasks(m[1])],
     ['GET', /^\/api\/memory$/, async (_m, _b, query) => memory.recall({ kind: query.get('kind') || undefined, query: query.get('q') || undefined, limit: Number(query.get('limit') || 20) })],

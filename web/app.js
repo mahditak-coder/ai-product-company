@@ -71,11 +71,16 @@ async function runProject(id, button) {
   button.disabled = true;
   button.textContent = 'در حال اجرا…';
   try {
-    const result = await api(`/api/projects/${id}/run`, { method: 'POST', body: {} });
+    const job = await api(`/api/projects/${id}/run`, { method: 'POST', body: {} });
+    let current = job;
+    while (current.status === 'running') {
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      current = await api(`/api/jobs/${job.id}`);
+    }
     await showStatus(id);
     await loadProjects();
     await loadEvents();
-    if (result.report) console.info(result.report);
+    if (current.status === 'failed') alert('اجرا ناموفق: ' + current.error);
   } finally {
     button.disabled = false;
     button.textContent = 'اجرا';
