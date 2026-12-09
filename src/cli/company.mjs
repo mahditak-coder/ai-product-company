@@ -145,15 +145,12 @@ export async function main(argv = process.argv.slice(2)) {
         return 0;
       }
       case 'agents': {
-        const company = createCompany();
-        const agents = company.orchestrator.hireAgents('web');
         const { SPECIALIST_ROLES, CEO } = await import('../agents/catalog.mjs');
         if (asJson) json({ ceo: CEO, roles: SPECIALIST_ROLES });
         else {
           clog(`${CEO.name}: ${CEO.description}`);
           table(['نقش', 'نام', 'توضیح'], SPECIALIST_ROLES.map((r) => [r.role, r.name, r.description]));
         }
-        void agents;
         return 0;
       }
       case 'models': {
