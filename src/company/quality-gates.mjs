@@ -191,6 +191,7 @@ function walk(dir, limit = 5000) {  const out = [];
     const current = stack.pop();
     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
       if (entry.name === 'node_modules' || entry.name === '.git') continue;
+      if (entry.name.startsWith('_failed')) continue;
       const full = path.join(current, entry.name);
       if (entry.isDirectory()) stack.push(full);
       else if (entry.isFile()) out.push(full);

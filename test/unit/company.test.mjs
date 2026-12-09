@@ -78,6 +78,12 @@ test('a document gate rejects engine-error stubs written as documents', async ()
     '# تحلیل نیاز\n\nکاربر برای فروش بلیت آنلاین به یک درگاه پرداخت ساده نیاز دارد.\n\n- دامنه: پرداخت\n- معیار پذیرش: پرداخت موفق و رسید\n'
   );
   assert.equal((await gates.evaluate('needs_document', { workspace: dir })).status, STATUS.PASS);
+
+  // quarantined failed-run output must never satisfy a gate
+  const quarantine = path.join(dir, '_failed-2026-12-09');
+  fs.mkdirSync(quarantine);
+  fs.writeFileSync(path.join(quarantine, 'feasibility.md'), 'تصمیم: GO');
+  assert.equal((await gates.evaluate('feasibility_verdict', { workspace: dir })).status, STATUS.FAIL);
 });
 
 test('unknown gate is NOT TESTED, never PASS', async () => {
