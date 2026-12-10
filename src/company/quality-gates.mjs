@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { STAGES, STATUS } from './workflow.mjs';
+import { evaluateDifferentiation, evaluateCraftReview } from './craft.mjs';
 
 /**
  * Quality gates. Each gate inspects real evidence inside the project
@@ -40,6 +41,30 @@ export class QualityGates {
     for (const stage of STAGES) {
       if (!this.gates.has(stage.gate)) this.register(stage.gate, evidenceGate(stage.gate));
     }
+
+    // Product spec must be backed by a real differentiation document.
+    this.register('product_spec', ({ workspace }) => {
+      const spec = evidenceGate('product_spec')({ workspace });
+      if (spec.status !== STATUS.PASS) return spec;
+      const diff = evaluateDifferentiation(workspace);
+      return {
+        status: diff.status,
+        evidence: { spec: spec.evidence, differentiation: diff.evidence },
+        notes: diff.notes
+      };
+    });
+
+    // Independent review must judge craft: originality, a11y, performance, security.
+    this.register('review_report', ({ workspace }) => {
+      const base = evidenceGate('review_report')({ workspace });
+      if (base.status !== STATUS.PASS) return base;
+      const craft = evaluateCraftReview(workspace);
+      return {
+        status: craft.status,
+        evidence: { review: base.evidence, craft: craft.evidence },
+        notes: craft.notes
+      };
+    });
 
     this.register('request_recorded', ({ project }) => {
       const ok = Boolean(project?.request && project.request.trim().length > 3);
@@ -107,8 +132,7 @@ export class QualityGates {
       return { status: ok ? STATUS.PASS : STATUS.FAIL, evidence: { readme: readme && rel(workspace, readme), pricing } };
     });
 
-    this.register('delivery_manifest', ({ workspace, projectId, delivery }) => {
-      if (delivery && projectId) {
+    this.register('delivery_manifest', ({ workspace, projectId, delivery }) => {      if (delivery && projectId) {
         const existing = delivery.listDeliveries(projectId);
         if (existing.length) {
           const verified = delivery.verifyDelivery(existing[0].id);
@@ -141,14 +165,22 @@ function evidenceGate(gate) {
   }[gate] || [gate];
   return ({ workspace }) => {
     const docs = walk(workspace).filter((f) => /\.(md|json|txt)$/i.test(f));
-    const found = docs.find((f) => hints.some((h) => f.toLowerCase().includes(h.toLowerCase())));
-    if (!found) return { status: STATUS.FAIL, notes: `سند مربوط به «${gate}» یافت نشد` };
-    const size = fs.statSync(found).size;
-    const content = fs.readFileSync(found, 'utf8');
-    if (!isRealDocument(content)) {
-      return { status: STATUS.FAIL, notes: `سند «${path.basename(found)}» محتوای واقعی ندارد (فقط خطا یا عنوان)` };
+    const candidates = docs
+      .filter((f) => hints.some((h) => f.toLowerCase().includes(h.toLowerCase())))
+      .map((f) => ({ file: f, size: fs.statSync(f).size }))
+      .sort((a, b) => b.size - a.size);
+    if (!candidates.length) return { status: STATUS.FAIL, notes: `سند مربوط به «${gate}» یافت نشد` };
+    for (const candidate of candidates) {
+      const content = fs.readFileSync(candidate.file, 'utf8');
+      if (isRealDocument(content)) {
+        return { status: STATUS.PASS, evidence: { document: rel(workspace, candidate.file), bytes: candidate.size } };
+      }
     }
-    return { status: size > 150 ? STATUS.PASS : STATUS.FAIL, evidence: { document: rel(workspace, found), bytes: size } };
+    return {
+      status: STATUS.FAIL,
+      notes: `اسناد مربوط به «${gate}» محتوای واقعی ندارند (فقط خطا یا عنوان)`,
+      evidence: { candidates: candidates.slice(0, 5).map((c) => rel(workspace, c.file)) }
+    };
   };
 }
 

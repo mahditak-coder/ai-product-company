@@ -442,6 +442,16 @@ function deriveName(request) {
 function buildInstruction(stageKey, project) {
   const role = STAGES.find((s) => s.key === stageKey)?.roles[0];
   let extra = '';
+  if (stageKey === 'spec') {
+    extra += `\nعلاوه بر product-spec.md، فایل differentiation.md را بساز که شامل این بخش‌ها باشد:
+- «خط پایه»: نسخه‌ای که یک مبتدی با یک پرامپت ساده در ChatGPT می‌گرفت چه بود؟
+- «تمایزها»: حداقل 3 تمایز مشخص و قابل اثبات (تعامل یگانه، منطق دامنه واقعی، داده واقعی، جزئیات فارسی/RTL، آفلاین، دسترس‌پذیری، کارایی).
+- «ابزار متن‌باز»: کتابخانه/پروژه‌های متن‌باز انتخابی با نام و مجوز.
+- «معیار کیفیت»: اهداف قابل اندازه‌گیری (تست، دسترس‌پذیری، کارایی، امنیت).`;
+  }
+  if (stageKey === 'independent_review') {
+    extra += `\nگزارش review.md باید صریحاً این محورها را داوری کند: «تمایز و خلاقیت» (آیا با یک پرامپت ساده قابل ساخت بود؟)، «دسترس‌پذیری»، «کارایی» و «امنیت». یافته‌ها را با شناسه (REV-01...) و شدت (high/medium/low) ثبت کن.`;
+  }
   if (stageKey === 'fixes') {
     const report = path.join(project.workspace, 'test-results.json');
     const log = path.join(project.workspace, 'test-output.log');

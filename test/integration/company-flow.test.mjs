@@ -11,6 +11,43 @@ function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'company-int-'));
 }
 
+const GOOD_DIFF = `# تمایز محصول
+
+## خط پایه
+یک مبتدی با یک پرامپت ساده در ChatGPT یک قالب عمومی می‌گرفت.
+
+## تمایزها
+- ارسال پیامک بر اساس وضعیت واقعی سفارش ووکامرس
+- قالب پیام قابل تنظیم با متغیرهای سفارش
+- مدیریت خطای درگاه پیامک و ثبت لاگ
+- تست واحد برای اتصال hook
+
+## ابزار متن‌باز
+- WooCommerce (مجوز GPL)
+
+## معیار کیفیت
+- تست واحد سبز
+- دسترس‌پذیری پنل مدیریت
+- کارایی بدون وابستگی سنگین
+`;
+
+const GOOD_REVIEW = `# بازبینی مستقل
+
+## تمایز و خلاقیت
+- REV-01 medium: قالب پیام باید متغیرهای بیشتری پشتیبانی کند.
+- REV-02 low: رابط تنظیمات باید پیش‌فرض امن داشته باشد.
+
+## دسترس‌پذیری
+- REV-03 high: برچسب فیلد شماره پیامک باید aria باشد.
+
+## کارایی
+- REV-04 medium: ثبت لاگ باید محدود باشد.
+
+## امنیت
+- REV-05 high: ورودی شماره باید sanitize شود.
+- بررسی XSS و رازها انجام شد.
+`;
+
 /**
  * Deterministic fake engineering engine: writes the real deliverables a
  * specialist would produce, so the quality gates are exercised end-to-end
@@ -55,8 +92,10 @@ class FakeEngine {
       sales_readiness: ['README.md', '# افزونه پیامک سفارش\n\nافزونه ووکامرس برای ارسال پیامک تأیید سفارش با تنظیم متن دلخواه و پشتیبانی فارسی.\n\n## نصب\n- فایل zip را از پنل وردپرس نصب کنید.\n'], 
       delivery: ['delivery-manifest.json', JSON.stringify({ files: [{ path: 'plugin/order-sms.php', sha256: 'b'.repeat(64) }] })]
     };
-    if (stage === 'sales_readiness') write('pricing.md', '# قیمت\n\n- مجوز دائمی: 900,000 تومان\n- پشتیبانی شش ماهه داخل قیمت.\n');
     if (docs[stage]) write(docs[stage][0], docs[stage][1]);
+    if (stage === 'sales_readiness') write('pricing.md', '# قیمت\n\n- مجوز دائمی: 900,000 تومان\n- پشتیبانی شش ماهه داخل قیمت.\n');
+    if (stage === 'spec') write('differentiation.md', GOOD_DIFF);
+    if (stage === 'independent_review') write('review.md', GOOD_REVIEW);
     return { ok: true, text: `انجام شد: ${stage}`, sessionId: `ses_fake_${this.calls.length}`, tokensIn: 100, tokensOut: 50, costUsd: 0 };
   }
   async stop() {

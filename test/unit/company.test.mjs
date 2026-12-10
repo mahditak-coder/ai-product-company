@@ -86,8 +86,22 @@ test('a document gate rejects engine-error stubs written as documents', async ()
   assert.equal((await gates.evaluate('feasibility_verdict', { workspace: dir })).status, STATUS.FAIL);
 });
 
-test('unknown gate is NOT TESTED, never PASS', async () => {
+test('a short engine transcript does not shadow a real document', async () => {
   const db = openDatabase(':memory:');
+  const gates = new QualityGates(new Workflow(db));
+  const dir = tmpDir();
+  fs.mkdirSync(path.join(dir, 'company-output'));
+  fs.writeFileSync(path.join(dir, 'company-output', 'needs_analysis.md'), 'انجام شد: needs_analysis');
+  fs.writeFileSync(
+    path.join(dir, 'needs.md'),
+    '# تحلیل نیاز\n\nکاربر یک فروشگاه اینترنتی دارد و برای پیامک تأیید سفارش به افزونه ووکامرس نیاز دارد.\n\n## معیار پذیرش\n- پیامک ارسال شود.\n'
+  );
+  const result = await gates.evaluate('needs_document', { workspace: dir });
+  assert.equal(result.status, STATUS.PASS);
+  assert.equal(result.evidence.document, 'needs.md');
+});
+
+test('unknown gate is NOT TESTED, never PASS', async () => {  const db = openDatabase(':memory:');
   const gates = new QualityGates(new Workflow(db));
   const result = await gates.evaluate('does_not_exist', { workspace: tmpDir() });
   assert.equal(result.status, STATUS.NOT_TESTED);
