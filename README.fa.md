@@ -53,6 +53,7 @@ node bin/company.mjs serve --port 4123
 | `company secrets list` | نام رازها (مقدار هرگز نمایش داده نمی‌شود) |
 | `company delivery list` | بسته‌های تحویل |
 | `company delivery verify <id>` | بررسی هش فایل‌های بسته |
+| `company preview <projectId> [--open]` | پیش‌نمایش وب محصول ساخته‌شده |
 | `company serve` | داشبورد + API |
 
 همه دستورات با `--json` خروجی ماشین‌خوان می‌دهند.

@@ -21,6 +21,7 @@ const HELP = `
   company shell "<command>" [--project id]  اجرای کنترل‌شده دستور
   company secrets list | set <NAME> <VALUE> | remove <NAME>
   company delivery list [projectId] | verify <deliveryId>
+  company preview <projectId> [--open]   پیش‌نمایش وب محصول
   company serve [--port 4123]           داشبورد و API فارسی
   company db init                       آماده‌سازی داده‌ها
   company help
@@ -382,6 +383,23 @@ export async function main(argv = process.argv.slice(2)) {
         }
         return 0;
       }
+      case 'preview': {
+        const company = createCompany();
+        const project = company.orchestrator.getProject(sub);
+        if (!project) throw new Error('پروژه یافت نشد');
+        const { previewInfo } = await import('../company/preview.mjs');
+        const info = previewInfo(project);
+        const fullUrl = info.available ? `http://${company.config.host}:${company.config.port}${info.url}` : null;
+        if (asJson) json({ ...info, fullUrl });
+        else {
+          clog(info.message);
+          if (fullUrl) {
+            clog(`آدرس (پس از اجرای «company serve»): ${fullUrl}`);
+            if (flags.open) await guardedOpen(fullUrl);
+          }
+        }
+        return info.available ? 0 : 1;
+      }
       case 'serve': {
         const { startServer } = await import('../api/server.mjs');
         const company = createCompany();
@@ -414,6 +432,15 @@ function printReport(report) {
   clog(`وضعیت نهایی: ${report.status}`);
   table(['مرحله', 'وضعیت'], report.stages.map((s) => [s.name, s.status]));
   clog(`هزینه: ${report.spentUsd.toFixed(2)}$ از ${report.budgetUsd}$`);
+}
+
+async function guardedOpen(url) {
+  const { runCommand } = await import('../engines/process.mjs');
+  const { checkCommand } = await import('../security/policy.mjs');
+  const command = `termux-open-url '${String(url).replaceAll("'", `'\\''`)}'`;
+  if (checkCommand(command).decision !== 'allow') return { opened: false, reason: 'blocked by policy' };
+  const result = await runCommand(command, { timeoutMs: 15000 });
+  return { opened: result.ok, url };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

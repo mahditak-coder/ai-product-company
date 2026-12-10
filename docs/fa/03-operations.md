@@ -62,6 +62,21 @@ node bin/company.mjs engines
 node bin/company.mjs project run <id> --engine opencode-api
 ```
 
+## پیش‌نمایش محصول قبل از دانلود
+
+برای محصولات وب (فایل `index.html` در ریشه یا پوشه‌های `dist`، `build`، `public`، `www`، `site`، `out`):
+
+```bash
+node bin/company.mjs serve --port 4123        # داشبورد
+node bin/company.mjs preview <projectId>      # بررسی آمادگی + آدرس
+node bin/company.mjs preview <projectId> --open
+```
+
+در داشبورد دکمه «پیش‌نمایش» در ردیف هر پروژه، صفحه محصول را در تب جدید باز می‌کند.
+پیش‌نمایش فقط فایل‌های استاتیک را سرو می‌کند (بدون اجرای کد محصول)، فقط GET/HEAD، بدون
+directory listing و با جلوگیری از path traversal و symlink خروجی از ریشه. اگر محصول
+پیش‌نمایش وب نداشته باشد (CLI، API سروری، افزونه، اپ)، پیام مشخص نشان داده می‌شود.
+
 ## محدودیت منابع
 
 این محیط ۸ هسته و حدود 850Mi حافظه آزاد دارد. حداکثر عامل هم‌زمان پیش‌فرض ۲ است

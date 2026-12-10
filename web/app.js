@@ -45,6 +45,7 @@ async function loadProjects() {
         <td>${p.spentUsd.toFixed(2)}$ / ${p.budgetUsd}$</td>
         <td>
           <button class="secondary" data-status="${esc(p.id)}">وضعیت</button>
+          <button class="secondary" data-preview="${esc(p.id)}">پیش‌نمایش</button>
           <button data-run="${esc(p.id)}">اجرا</button>
         </td>
       </tr>`
@@ -150,6 +151,11 @@ $('projects').addEventListener('click', async (event) => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.dataset.status) await showStatus(button.dataset.status);
+  if (button.dataset.preview) {
+    const info = await api(`/api/projects/${button.dataset.preview}/preview`);
+    if (info.available) window.open(info.url, '_blank');
+    else alert(info.message);
+  }
   if (button.dataset.run) await runProject(button.dataset.run, button);
 });
 

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUBQ_DEFAULT_MODEL } from '../models/subq.mjs';
+import { previewInfo, servePreview } from '../company/preview.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = path.resolve(HERE, '../../web');
@@ -62,6 +63,11 @@ export function createApiHandler(company) {
     }],
     ['POST', /^\/api\/projects\/([^/]+)\/stop$/, async (m) => orchestrator.stopProject(m[1])],
     ['GET', /^\/api\/projects\/([^/]+)\/tasks$/, async (m) => orchestrator.listTasks(m[1])],
+    ['GET', /^\/api\/projects\/([^/]+)\/preview$/, async (m) => {
+      const project = orchestrator.getProject(m[1]);
+      if (!project) throw new Error('پروژه یافت نشد');
+      return previewInfo(project);
+    }],
     ['GET', /^\/api\/memory$/, async (_m, _b, query) => memory.recall({ kind: query.get('kind') || undefined, query: query.get('q') || undefined, limit: Number(query.get('limit') || 20) })],
     ['GET', /^\/api\/models$/, async () => ({ providers: models.listProviders(), usage: models.usageSummary() })],
     ['GET', /^\/api\/engines$/, async () => {
@@ -108,6 +114,12 @@ export function createApiHandler(company) {
   return async function handle(req, res) {
     const url = new URL(req.url, 'http://localhost');
     try {
+      if (url.pathname.startsWith('/preview/')) {
+        const projectId = url.pathname.split('/')[2];
+        const project = orchestrator.getProject(projectId);
+        if (!project) return sendJson(res, 404, { ok: false, error: 'پروژه یافت نشد' });
+        return servePreview(req, res, { project, pathname: url.pathname });
+      }
       if (url.pathname.startsWith('/api/')) {
         const method = req.method.toUpperCase();
         for (const [routeMethod, re, handler] of routes) {

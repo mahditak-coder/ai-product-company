@@ -166,6 +166,18 @@ test('http api serves health, projects and static dashboard', async () => {
 
     const html = await (await fetch(`${base}/`)).text();
     assert.match(html, /شرکت نرم‌افزاری هوشمند/);
+
+    // web preview of a built product, with traversal protection
+    fs.mkdirSync(path.join(intake.project.workspace, 'dist'), { recursive: true });
+    fs.writeFileSync(path.join(intake.project.workspace, 'dist', 'index.html'), '<h1>محصول من</h1>');
+    const preview = (await (await fetch(`${base}/api/projects/${intake.project.id}/preview`)).json()).data;
+    assert.equal(preview.available, true);
+    const page = await fetch(`${base}/preview/${intake.project.id}/`);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /محصول من/);
+    const evil = await fetch(`${base}/preview/${intake.project.id}/..%2f..%2fcompany.db`);
+    assert.equal(evil.status, 404);
+
     const missing = await fetch(`${base}/api/nope`);
     assert.equal(missing.status, 404);
   } finally {
