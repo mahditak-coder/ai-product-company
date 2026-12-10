@@ -27,3 +27,21 @@ test('a Persian feasible decision passes', () => {
   const doc = '# امکان‌سنجی\nنتیجه نهایی: امکان‌پذیر است.\n';
   assert.equal(readFeasibilityVerdict(doc).verdict, true);
 });
+
+test('a Go / No-Go section title next to a positive verdict is not negative', () => {
+  const doc = `# امکان‌سنجی
+**نتیجه: امکان‌پذیر است (Feasible)، با ریسک‌های محدود و قابل مدیریت.**
+## 9. تصمیم نهایی (Go / No-Go)
+- [x] تصمیم Go/No-Go اعلام شد.
+`;
+  const result = readFeasibilityVerdict(doc);
+  assert.equal(result.negative, false);
+  assert.equal(result.verdict, true);
+});
+
+test('a standalone NO-GO decision still fails', () => {
+  const doc = '# امکان‌سنجی\n## تصمیم\nتصمیم: NO-GO به دلیل ریسک حقوقی.\n';
+  const result = readFeasibilityVerdict(doc);
+  assert.equal(result.negative, true);
+  assert.equal(result.verdict, false);
+});

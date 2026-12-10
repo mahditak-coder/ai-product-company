@@ -169,7 +169,12 @@ export function isRealDocument(content) {
  */
 export function readFeasibilityVerdict(content) {
   const text = String(content || '');
-  const lines = text.split('\n');
+  // Headings are labels, not verdicts; the paired phrase "Go / No-Go" is a
+  // template title, not a negative decision.
+  const lines = text
+    .split('\n')
+    .filter((line) => !/^\s*#/.test(line))
+    .map((line) => line.replace(/go\s*\/\s*no-?go/gi, ' '));
   const isDecisionLine = (line) =>
     /(تصمیم|نتیجه|حکم|decision|verdict)/i.test(line) && /(go|no-go|امکان‌پذیر|feasible)/i.test(line);
   const decisionLines = lines.filter(isDecisionLine);
