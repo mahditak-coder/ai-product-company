@@ -378,7 +378,10 @@ export async function main(argv = process.argv.slice(2)) {
       }
       case 'delivery': {
         const company = createCompany();
-        if (sub === 'verify') {
+        if (sub === 'create') {
+          const created = await company.delivery.createDelivery(rest[0]);
+          asJson ? json(created) : clog(`بسته تحویل ساخته شد: ${created.id} v${created.version} (${created.files} فایل)\n${created.path}`);
+        } else if (sub === 'verify') {
           const result = company.delivery.verifyDelivery(rest[0]);
           asJson ? json(result) : clog(result.ok ? `بسته سالم است (${result.checked} فایل)` : `فایل‌های ناسالم: ${result.failed.length}`);
         } else {
