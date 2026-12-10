@@ -47,6 +47,7 @@ export function loadConfig(overrides = {}) {
     host: '127.0.0.1',
     port: 4123,
     maxConcurrentAgents: 2,
+    staleAfterMinutes: 15,
     defaultProjectBudgetUsd: 25,
     requireApprovalFor: ['git_push', 'publish', 'payment', 'data_delete', 'external_post'],
     opencode: {

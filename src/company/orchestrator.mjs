@@ -381,12 +381,41 @@ export class Orchestrator {
   status(projectId) {
     const project = this.getProject(projectId);
     if (!project) return null;
+    const stages = this.workflow.summary(projectId);
+    const tasks = this.listTasks(projectId);
+    const runningStage = stages.stages.find((s) => s.status === 'RUNNING') || null;
+    const lastEvent = this.db.prepare('SELECT ts, message FROM events WHERE project_id = ? ORDER BY id DESC LIMIT 1').get(projectId);
+    const lastTask = tasks
+      .map((t) => t.updatedAt)
+      .filter(Boolean)
+      .sort()
+      .pop();
+    const lastActivity = [runningStage?.startedAt, lastTask, lastEvent?.ts].filter(Boolean).sort().pop() || project.updatedAt;
+    const minutesSinceActivity = Math.floor((Date.now() - new Date(lastActivity).getTime()) / 60000);
+    const staleAfter = this.config.staleAfterMinutes || 15;
+    const running = runningStage || tasks.some((t) => t.status === 'running');
     return {
       project,
-      stages: this.workflow.summary(projectId),
-      tasks: this.listTasks(projectId),
+      stages,
+      tasks,
       spentUsd: project.spentUsd,
-      budgetUsd: project.budgetUsd
+      budgetUsd: project.budgetUsd,
+      progress: {
+        running,
+        runningStage: runningStage?.key || null,
+        runningStageName: runningStage?.name || null,
+        runningForMinutes: runningStage?.startedAt ? Math.floor((Date.now() - new Date(runningStage.startedAt).getTime()) / 60000) : 0,
+        lastActivityAt: lastActivity,
+        minutesSinceActivity,
+        stale: Boolean(running) && minutesSinceActivity >= staleAfter,
+        staleAfterMinutes: staleAfter,
+        lastEvent: lastEvent?.message || null,
+        hint: !running
+          ? 'اجرایی در جریان نیست'
+          : minutesSinceActivity >= staleAfter
+            ? 'مدت‌ها بدون فعالیت مانده؛ احتمالاً هنگ کرده. با «company project stop» متوقف و دوباره اجرا کن.'
+            : 'در حال اجرا و فعال است'
+      }
     };
   }
 }

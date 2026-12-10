@@ -3,13 +3,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { detectPreviewRoot, previewInfo, servePreview } from '../../src/company/preview.mjs';
+import { Writable } from 'node:stream';
+import { detectPreviewRoot, previewInfo, servePreview, renderProductOverview } from '../../src/company/preview.mjs';
 
 function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'company-preview-'));
 }
-
-import { Writable } from 'node:stream';
 
 function fakeRes() {
   const chunks = [];
@@ -84,5 +83,22 @@ test('serves files with mime type and blocks traversal outside the root', async 
 test('projects without a web build report a clear message', () => {
   const info = previewInfo({ id: 'prj_y', workspace: tmpDir() });
   assert.equal(info.available, false);
-  assert.match(info.message, /پیش‌نمایش وب ندارد/);
+  assert.equal(info.mode, 'overview');
+  assert.equal(info.overviewUrl, '/preview/prj_y/');
+  assert.match(info.message, /صفحه معرفی محصول/);
+});
+
+test('overview page renders request, stages and deliveries', () => {
+  const html = renderProductOverview(
+    { id: 'prj_z', name: 'محصول نمونه', request: 'یک ابزار نمونه', status: 'needs_fix', productType: 'web', workspace: '/tmp/x' },
+    {
+      status: { stages: { stages: [{ name: 'تست', status: 'FAIL', notes: 'تست ناموفق' }] }, progress: { hint: 'در حال اجرا', running: true, runningStageName: 'تست', runningForMinutes: 3, stale: false } },
+      deliveries: [{ id: 'dlv_1', version: '0.1.1', path: '/data/deliveries/x' }]
+    }
+  );
+  assert.match(html, /محصول نمونه/);
+  assert.match(html, /یک ابزار نمونه/);
+  assert.match(html, /dlv_1/);
+  assert.match(html, /class="st FAIL"/);
+  assert.match(html, /dir="rtl"/);
 });

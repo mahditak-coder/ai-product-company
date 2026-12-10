@@ -125,6 +125,10 @@ export async function main(argv = process.argv.slice(2)) {
             clog(`پروژه: ${status.project.name} [${status.project.status}]`);
             table(['مرحله', 'وضعیت'], status.stages.stages.map((s) => [s.name, s.status]));
             clog(`هزینه: ${status.project.spentUsd.toFixed(2)}$ از ${status.project.budgetUsd}$`);
+            clog(`پیشرفت: ${status.progress.hint}`);
+            if (status.progress.running) {
+              clog(`مرحله جاری: ${status.progress.runningStageName} • ${status.progress.runningForMinutes} دقیقه • آخرین فعالیت: ${status.progress.minutesSinceActivity} دقیقه پیش`);
+            }
           }
         } else if (sub === 'run' || sub === 'resume') {
           const runner = sub === 'resume' ? company.orchestrator.resumeProject.bind(company.orchestrator) : company.orchestrator.runProject.bind(company.orchestrator);
@@ -389,16 +393,20 @@ export async function main(argv = process.argv.slice(2)) {
         if (!project) throw new Error('پروژه یافت نشد');
         const { previewInfo } = await import('../company/preview.mjs');
         const info = previewInfo(project);
-        const fullUrl = info.available ? `http://${company.config.host}:${company.config.port}${info.url}` : null;
-        if (asJson) json({ ...info, fullUrl });
+        const base = `http://${company.config.host}:${company.config.port}`;
+        const fullUrl = info.available ? `${base}${info.url}` : null;
+        const overviewUrl = `${base}${info.overviewUrl}`;
+        if (asJson) json({ ...info, fullUrl, overviewUrl });
         else {
           clog(info.message);
           if (fullUrl) {
-            clog(`آدرس (پس از اجرای «company serve»): ${fullUrl}`);
+            clog(`آدرس پیش‌نمایش (پس از اجرای «company serve»): ${fullUrl}`);
             if (flags.open) await guardedOpen(fullUrl);
           }
+          clog(`صفحه معرفی محصول: ${overviewUrl}`);
+          if (!fullUrl && flags.open) await guardedOpen(overviewUrl);
         }
-        return info.available ? 0 : 1;
+        return 0;
       }
       case 'serve': {
         const { startServer } = await import('../api/server.mjs');

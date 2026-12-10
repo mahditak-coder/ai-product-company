@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SUBQ_DEFAULT_MODEL } from '../models/subq.mjs';
-import { previewInfo, servePreview } from '../company/preview.mjs';
+import { previewInfo, servePreview, detectPreviewRoot, renderProductOverview } from '../company/preview.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB_ROOT = path.resolve(HERE, '../../web');
@@ -118,6 +118,14 @@ export function createApiHandler(company) {
         const projectId = url.pathname.split('/')[2];
         const project = orchestrator.getProject(projectId);
         if (!project) return sendJson(res, 404, { ok: false, error: 'پروژه یافت نشد' });
+        if (!detectPreviewRoot(project.workspace)) {
+          const html = renderProductOverview(project, {
+            status: orchestrator.status(projectId),
+            deliveries: delivery.listDeliveries(projectId)
+          });
+          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+          return res.end(html);
+        }
         return servePreview(req, res, { project, pathname: url.pathname });
       }
       if (url.pathname.startsWith('/api/')) {

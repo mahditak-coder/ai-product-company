@@ -53,19 +53,24 @@ async function loadProjects() {
     .join('');
 }
 
-async function showStatus(id) {
+let detailId = null;
+
+async function showStatus(id, { scroll = true } = {}) {
   const status = await api(`/api/projects/${id}/status`);
+  detailId = id;
   const card = $('detail-card');
   card.hidden = false;
+  const progress = status.progress;
   $('detail').innerHTML = `
     <div><strong>${esc(status.project.name)}</strong> <span class="muted">${esc(status.project.id)} • ${esc(status.project.status)}</span></div>
     <div class="muted">هزینه: ${status.spentUsd.toFixed(2)}$ از ${status.budgetUsd}$ • پوشه: <code dir="ltr">${esc(status.project.workspace)}</code></div>
+    <div class="${progress.stale ? 'warn' : 'muted'}">${esc(progress.hint)}${progress.running ? ` — مرحله جاری: ${esc(progress.runningStageName)} (${progress.runningForMinutes} دقیقه، آخرین فعالیت ${progress.minutesSinceActivity} دقیقه پیش)` : ''}</div>
     <div class="stages">
       ${status.stages.stages
         .map((s) => `<div class="stage"><span>${esc(s.name)}</span><span class="${statusClass(s.status)}">${esc(s.status)}</span></div>`)
         .join('')}
     </div>`;
-  card.scrollIntoView({ behavior: 'smooth' });
+  if (scroll) card.scrollIntoView({ behavior: 'smooth' });
 }
 
 async function runProject(id, button) {
@@ -113,6 +118,19 @@ async function loadIntegrations() {
     .join('');
 }
 
+async function loadJobs() {
+  const jobs = await api('/api/jobs');
+  const el = $('jobs');
+  if (!jobs.length) {
+    el.textContent = 'عملیاتی در جریان نیست';
+    return;
+  }
+  el.innerHTML = jobs
+    .slice(0, 10)
+    .map((j) => `<div class="engine"><span>${esc(j.kind)} • <code dir="ltr">${esc(j.projectId)}</code></span><span class="${j.status === 'running' ? 'status RUNNING' : j.status === 'failed' ? 'status FAIL' : 'status PASS'}">${esc(j.status)}</span></div>`)
+    .join('');
+}
+
 async function loadEvents() {
   const events = await api('/api/events?limit=20');
   $('events').innerHTML = events
@@ -152,9 +170,13 @@ $('projects').addEventListener('click', async (event) => {
   if (!button) return;
   if (button.dataset.status) await showStatus(button.dataset.status);
   if (button.dataset.preview) {
+    // Open synchronously (user gesture), then navigate after the API answer,
+    // otherwise browsers block the popup.
+    const win = window.open('', '_blank');
     const info = await api(`/api/projects/${button.dataset.preview}/preview`);
-    if (info.available) window.open(info.url, '_blank');
-    else alert(info.message);
+    const target = info.available ? info.url : info.overviewUrl;
+    if (win) win.location = target;
+    else window.location.href = target;
   }
   if (button.dataset.run) await runProject(button.dataset.run, button);
 });
@@ -163,5 +185,10 @@ loadHealth();
 loadProjects();
 loadEngines();
 loadIntegrations();
+loadJobs();
 loadEvents();
 setInterval(loadHealth, 20000);
+setInterval(loadJobs, 5000);
+setInterval(() => {
+  if (detailId && !$('detail-card').hidden) showStatus(detailId, { scroll: false });
+}, 15000);

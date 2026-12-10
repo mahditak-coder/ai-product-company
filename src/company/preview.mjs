@@ -53,12 +53,54 @@ export function previewInfo(project) {
   const root = detectPreviewRoot(project.workspace);
   return {
     available: Boolean(root),
+    mode: root ? 'web' : 'overview',
     entry: root?.entry || null,
     url: root ? `/preview/${project.id}/${root.entry}` : null,
+    overviewUrl: `/preview/${project.id}/`,
     message: root
-      ? 'پیش‌نمایش آماده است'
-      : 'این محصول پیش‌نمایش وب ندارد (خروجی آن CLI، API سروری، افزونه یا اپ است). فایل‌های تحویل را از بسته دانلود کن.'
+      ? 'پیش‌نمایش وب آماده است'
+      : 'این محصول صفحه وب ندارد؛ صفحه معرفی محصول با وضعیت مراحل و بسته‌های تحویل نمایش داده می‌شود.'
   };
+}
+
+/**
+ * Always-available product overview page (used when the product has no web UI):
+ * shows the request, stage statuses, live progress and delivery packages.
+ */
+export function renderProductOverview(project, { status = null, deliveries = [] } = {}) {
+  const esc = (v) =>
+    String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const stageRows = (status?.stages?.stages || [])
+    .map((s) => `<tr><td>${esc(s.name)}</td><td class="st ${esc(String(s.status).split(' ')[0])}">${esc(s.status)}</td><td>${esc(s.notes || (s.evidence?.document || ''))}</td></tr>`)
+    .join('');
+  const deliveryRows = deliveries
+    .map((d) => `<tr><td><code>${esc(d.id)}</code></td><td>v${esc(d.version)}</td><td dir="ltr">${esc(d.path)}</td></tr>`)
+    .join('');
+  const progress = status?.progress;
+  return `<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(project.name)}</title>
+<style>
+ body{font-family:Vazirmatn,Tahoma,sans-serif;background:#f6f7f5;color:#1d2327;margin:0;padding:16px;line-height:1.8}
+ main{max-width:900px;margin:auto;background:#fff;border:1px solid #e4e7ec;border-radius:14px;padding:20px}
+ h1{margin:0 0 4px;font-size:1.25rem} h2{font-size:1rem;margin:20px 0 8px}
+ table{width:100%;border-collapse:collapse;font-size:.85rem} th,td{border-bottom:1px solid #eef0f2;padding:6px 4px;text-align:right;vertical-align:top}
+ th{color:#667085}
+ .badge{display:inline-block;padding:2px 10px;border-radius:99px;background:#eef2f1;font-size:.8rem}
+ .st{font-weight:700}.PASS{color:#067647}.FAIL{color:#b42318}.BLOCKED{color:#b54708}.RUNNING{color:#b54708}.NOT{color:#667085}
+ .muted{color:#667085;font-size:.85rem} .req{white-space:pre-wrap;background:#f9fafb;border-radius:9px;padding:10px}
+ .warn{background:#fffaeb;border:1px solid #fedf89;color:#b54708;border-radius:9px;padding:8px 12px}
+ a{color:#0f766e}
+</style></head><body><main>
+<h1>${esc(project.name)}</h1>
+<div class="muted"><code dir="ltr">${esc(project.id)}</code> • وضعیت پروژه: <span class="badge">${esc(project.status)}</span> • نوع: ${esc(project.productType || '-')}</div>
+<h2>درخواست</h2><div class="req">${esc(project.request)}</div>
+${progress ? `<h2>پیشرفت</h2><div class="${progress.stale ? 'warn' : 'muted'}">${esc(progress.hint)}${progress.running ? ` — مرحله جاری: ${esc(progress.runningStageName)} (${progress.runningForMinutes} دقیقه)` : ''}</div>` : ''}
+<h2>مراحل</h2><table><thead><tr><th>مرحله</th><th>وضعیت</th><th>شاهد</th></tr></thead><tbody>${stageRows || '<tr><td colspan="3" class="muted">مرحله‌ای ثبت نشده</td></tr>'}</tbody></table>
+<h2>بسته‌های تحویل</h2><table><thead><tr><th>شناسه</th><th>نسخه</th><th>مسیر</th></tr></thead><tbody>${deliveryRows || '<tr><td colspan="3" class="muted">هنوز بسته تحویلی ساخته نشده است.</td></tr>'}</tbody></table>
+${project.workspace ? `<p class="muted">پوشه محصول: <code dir="ltr">${esc(project.workspace)}</code></p>` : ''}
+<p class="muted">این صفحه معرفی محصول است. پیش‌نمایش تعاملی فقط برای محصولاتی که خروجی وب استاتیک دارند در دسترس است. <a href="/">بازگشت به داشبورد</a></p>
+</main></body></html>`;
 }
 
 /**
