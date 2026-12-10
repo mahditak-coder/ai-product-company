@@ -9,6 +9,7 @@ import { ModelManager } from '../../src/models/manager.mjs';
 import { SecretVault } from '../../src/security/approvals.mjs';
 import { parseOpenCodeJson } from '../../src/engines/opencode-cli.mjs';
 import { nowIso } from '../../src/core/ids.mjs';
+import { EngineRegistry } from '../../src/engines/registry.mjs';
 
 function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'company-test-'));
@@ -58,8 +59,16 @@ test('secret vault never returns raw values through list', () => {
   assert.equal(fs.statSync(file).mode & 0o777, 0o600);
 });
 
-test('opencode json parser collects text, session and usage', () => {
-  const stdout = [
+test('engine registry respects the configured primary engine', () => {
+  const cli = { id: 'opencode-cli', kind: 'engineering', available: () => ({ available: true }) };
+  const api = { id: 'opencode-api', kind: 'engineering', available: () => ({ available: true }) };
+  assert.equal(new EngineRegistry([api, cli], { preferredId: 'opencode-cli' }).primary().id, 'opencode-cli');
+  assert.equal(new EngineRegistry([cli, api], { preferredId: 'opencode-api' }).primary().id, 'opencode-api');
+  // unknown preference falls back to the CLI adapter
+  assert.equal(new EngineRegistry([api, cli], { preferredId: 'nope' }).primary().id, 'opencode-cli');
+});
+
+test('opencode json parser collects text, session and usage', () => {  const stdout = [
     JSON.stringify({ type: 'text', text: 'سلام ', sessionID: 'ses_1', tokens: { input: 10, output: 5 }, cost: 0.01 }),
     'noise line',
     JSON.stringify({ part: { type: 'text', text: 'دنیا' }, tokens: { input: 2, output: 3 }, cost: 0.02 })

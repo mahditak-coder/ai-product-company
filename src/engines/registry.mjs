@@ -7,8 +7,9 @@ import path from 'node:path';
 
 /** Registry of engineering engines. New engines plug in without touching the core. */
 export class EngineRegistry {
-  constructor(engines = []) {
+  constructor(engines = [], { preferredId = null } = {}) {
     this.engines = new Map();
+    this.preferredId = preferredId;
     for (const engine of engines) this.register(engine);
   }
 
@@ -23,7 +24,8 @@ export class EngineRegistry {
   }
 
   primary() {
-    return this.get('opencode-api')?.available ? this.get('opencode-api') : this.get('opencode-cli');
+    if (this.preferredId && this.get(this.preferredId)) return this.get(this.preferredId);
+    return this.get('opencode-cli') || this.get('opencode-api');
   }
 
   list() {
@@ -37,7 +39,9 @@ export class EngineRegistry {
 }
 
 export function createDefaultRegistry(config) {
-  return new EngineRegistry([
+  const preferredId = config.opencode.mode === 'api' ? 'opencode-api' : 'opencode-cli';
+  return new EngineRegistry(
+    [
     new OpenCodeApiEngine({
       serverUrl: config.opencode.serverUrl,
       password: resolveOpencodePassword(config),
@@ -53,7 +57,9 @@ export function createDefaultRegistry(config) {
       port: config.vscode.port || 8080
     }),
     new ClaudeCodeEngine()
-  ]);
+    ],
+    { preferredId }
+  );
 }
 
 export { OpenCodeCliEngine, OpenCodeApiEngine, VsCodeEngine, ClaudeCodeEngine };

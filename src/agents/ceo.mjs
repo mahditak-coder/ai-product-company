@@ -15,19 +15,23 @@ export class CEOAgent {
     this.profile = CEO;
   }
 
-  /** Rules-based product type classifier (deterministic, no model call needed). */
+  /** Weighted product-type classifier (deterministic, no model call needed). */
   classify(request) {
     const text = String(request).toLowerCase();
-    const rules = [
-      ['wordpress', /(woocommerce|wordpress|ووکامرس|وردپرس|افزونه)/],
-      ['android', /(android|اندروید|apk|اپلیکیشن موبایل)/],
-      ['game', /(game|بازی)/],
-      ['desktop', /(desktop|دسکتاپ|offline|آفلاین|exe)/],
-      ['ai_tool', /(ai|هوش مصنوعی|chatbot|مدل|llm)/],
-      ['web', /(web|وب|سایت|saas|api|داشبورد)/]
-    ];
-    for (const [type, re] of rules) if (re.test(text)) return type;
-    return 'web';
+    const scores = { wordpress: 0, android: 0, game: 0, desktop: 0, ai_tool: 0, web: 0 };
+    const add = (type, re, weight) => {
+      const matches = text.match(re);
+      if (matches) scores[type] += weight * matches.length;
+    };
+    add('web', /(سایت|وب ?سایت|وبسایت|web ?site|landing|portfolio|صفحه ?شخصی|معرفی شخصی|فروشگاه ?ساز|فریلنسری)/g, 3);
+    add('web', /(web ?app|وب ?اپ|داشبورد|\bapi\b)/g, 2);
+    add('wordpress', /(woocommerce|wordpress|ووکامرس|وردپرس|افزونه)/g, 3);
+    add('android', /(android|اندروید|\bapk\b|اپلیکیشن موبایل)/g, 3);
+    add('game', /(بازی|\bgame\b)/g, 2);
+    add('desktop', /(desktop|دسکتاپ|offline|آفلاین|\bexe\b|\bcli\b|خط فرمان)/g, 2);
+    add('ai_tool', /(\bai\b|هوش مصنوعی|chatbot|\bllm\b)/g, 2);
+    const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+    return ranked[0][1] > 0 ? ranked[0][0] : 'web';
   }
 
   /** Takes a user request and returns an intake decision (no long-running work). */

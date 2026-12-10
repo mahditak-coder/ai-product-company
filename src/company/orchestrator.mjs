@@ -136,6 +136,10 @@ export class Orchestrator {
     const def = STAGES.find((s) => s.key === stageKey);
 
     this.workflow.start(projectId, stageKey, { engine: engineId });
+    // A crashed previous run may leave tasks stuck in "running"; close them.
+    this.db
+      .prepare("UPDATE tasks SET status = 'failed', error = 'stale running task from a previous run', updated_at = ? WHERE project_id = ? AND stage_key = ? AND status = 'running'")
+      .run(nowIso(), projectId, stageKey);
     this.events.emit({ scope: 'stage', projectId, message: `مرحله شروع شد: ${stage.name}` });
 
     const engine = engineId ? this.engines.get(engineId) : this.engines.primary();
@@ -227,14 +231,20 @@ export class Orchestrator {
     });
     this.updateTask(task.id, { status: 'running', attempts: 1 });
 
-    const result = await engine.start({
-      prompt: instruction,
-      workdir: project.workspace,
-      title: `${project.name} - ${stage.name}`,
-      // Never force a company-level model onto the engine: the engine's own
-      // provider catalog decides what exists. Only explicit choices pass through.
-      model: model || this.config.opencode?.model || undefined
-    });
+    let result;
+    try {
+      result = await engine.start({
+        prompt: instruction,
+        workdir: project.workspace,
+        title: `${project.name} - ${stage.name}`,
+        // Never force a company-level model onto the engine: the engine's own
+        // provider catalog decides what exists. Only explicit choices pass through.
+        model: model || this.config.opencode?.model || undefined
+      });
+    } catch (err) {
+      this.updateTask(task.id, { status: 'failed', error: String(err.message).slice(0, 2000) });
+      return { notes: `موتور خطا داد: ${String(err.message).slice(0, 500)}` };
+    }
 
     if (result.error) {
       this.updateTask(task.id, { status: 'failed', error: String(result.error).slice(0, 2000) });
@@ -351,6 +361,10 @@ export class Orchestrator {
 
   /** Continues from the first stage that is not PASS. */
   async resumeProject(projectId, options = {}) {
+    // Close any task left "running" by a crashed or killed earlier run.
+    this.db
+      .prepare("UPDATE tasks SET status = 'failed', error = 'stale running task from a previous run', updated_at = ? WHERE project_id = ? AND status = 'running'")
+      .run(nowIso(), projectId);
     return this.runProject(projectId, { ...options, resume: true });
   }
 

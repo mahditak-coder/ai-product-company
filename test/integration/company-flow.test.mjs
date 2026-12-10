@@ -129,6 +129,27 @@ test('budget cap blocks execution instead of overspending', async () => {
   assert.equal(stage.status, STATUS.BLOCKED);
 });
 
+test('a crashing engine marks the task failed and the stage FAIL', async () => {
+  const dir = tmpDir();
+  const company = createCompany({ root: dir, dataDir: path.join(dir, 'data'), dbPath: ':memory:' });
+  company.engines.register({
+    id: 'crash',
+    kind: 'engineering',
+    available: () => ({ available: true }),
+    status: () => ({}),
+    async start() {
+      throw new Error('fetch failed');
+    }
+  });
+  const intake = company.ceo.intake('یک سایت شخصی', { name: 'Crash' });
+  const stage = await company.orchestrator.runStage(intake.project.id, 'needs_analysis', { engineId: 'crash' });
+  assert.equal(stage.status, STATUS.FAIL);
+  const tasks = company.orchestrator.listTasks(intake.project.id);
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0].status, 'failed');
+  assert.match(tasks[0].error, /fetch failed/);
+});
+
 test('http api serves health, projects and static dashboard', async () => {
   const dir = tmpDir();
   const company = createCompany({ root: dir, dataDir: path.join(dir, 'data'), dbPath: ':memory:' });
