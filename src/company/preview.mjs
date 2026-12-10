@@ -104,6 +104,19 @@ ${project.workspace ? `<p class="muted">پوشه محصول: <code dir="ltr">${e
 }
 
 /**
+ * Rewrites root-absolute asset URLs ("/css/style.css") to the preview prefix
+ * so a product designed to be served from "/" also renders under /preview/<id>/.
+ */
+export function rewriteRootUrls(text, prefix) {
+  const p = prefix.replace(/\/$/, '');
+  return String(text)
+    .replace(/\b(href|src|action|poster|data-src)=("|')\/(?!\/)/gi, (_m, attr, quote) => `${attr}=${quote}${p}/`)
+    .replace(/url\((\s*["']?)\/(?!\/)/gi, (_m, quote) => `url(${quote}${p}/`);
+}
+
+const REWRITABLE = /^(text\/html|text\/css)/;
+
+/**
  * Serves a project's static web build under /preview/<projectId>/.
  * Read-only, GET/HEAD only, no directory listing, no escape from the root.
  */
@@ -118,8 +131,7 @@ export function servePreview(req, res, { project, pathname }) {
     return res.end('پیش‌نمایشی برای این پروژه وجود ندارد');
   }
   const prefix = `/preview/${project.id}`;
-  let rel = pathname.startsWith(prefix) ? pathname.slice(prefix.length) : pathname;
-  try {
+  let rel = pathname.startsWith(prefix) ? pathname.slice(prefix.length) : pathname;  try {
     rel = decodeURIComponent(rel);
   } catch {
     res.writeHead(400);
@@ -144,14 +156,23 @@ export function servePreview(req, res, { project, pathname }) {
     res.writeHead(404);
     return res.end('Not found');
   }
+  const contentType = MIME[path.extname(real).toLowerCase()] || 'application/octet-stream';
   const headers = {
-    'content-type': MIME[path.extname(real).toLowerCase()] || 'application/octet-stream',
+    'content-type': contentType,
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
     'content-security-policy': "default-src 'self' 'unsafe-inline' data: blob:; connect-src 'self'"
   };
+  if (req.method === 'HEAD') {
+    res.writeHead(200, headers);
+    return res.end();
+  }
+  if (REWRITABLE.test(contentType)) {
+    const rewritten = rewriteRootUrls(fs.readFileSync(real, 'utf8'), prefix);
+    res.writeHead(200, headers);
+    return res.end(rewritten);
+  }
   res.writeHead(200, headers);
-  if (req.method === 'HEAD') return res.end();
   fs.createReadStream(real).pipe(res);
 }
 

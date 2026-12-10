@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Writable } from 'node:stream';
-import { detectPreviewRoot, previewInfo, servePreview, renderProductOverview } from '../../src/company/preview.mjs';
+import { detectPreviewRoot, previewInfo, servePreview, renderProductOverview, rewriteRootUrls } from '../../src/company/preview.mjs';
 
 function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'company-preview-'));
@@ -78,6 +78,30 @@ test('serves files with mime type and blocks traversal outside the root', async 
 
   const post = await served('/preview/prj_1/index.html', project, 'POST');
   assert.equal(post.status, 405);
+});
+
+test('root-absolute asset urls are rewritten to the preview prefix', () => {
+  const html = '<link href="/css/style.css"><script src="/js/app.mjs"></script><a href="/privacy">x</a><img src="//cdn.example/x.png">';
+  const out = rewriteRootUrls(html, '/preview/prj_1');
+  assert.match(out, /href="\/preview\/prj_1\/css\/style\.css"/);
+  assert.match(out, /src="\/preview\/prj_1\/js\/app\.mjs"/);
+  assert.match(out, /href="\/preview\/prj_1\/privacy"/);
+  assert.match(out, /src="\/\/cdn\.example\/x\.png"/);
+  assert.equal(rewriteRootUrls('body{background:url(/assets/bg.png)}', '/preview/prj_1'), 'body{background:url(/preview/prj_1/assets/bg.png)}');
+});
+
+test('serves rewritten html so absolute-path products render styled', async () => {
+  const dir = tmpDir();
+  fs.mkdirSync(path.join(dir, 'css'));
+  fs.writeFileSync(path.join(dir, 'index.html'), '<link rel="stylesheet" href="/css/site.css"><h1>hi</h1>');
+  fs.writeFileSync(path.join(dir, 'css', 'site.css'), 'body{color:red}');
+  const project = { id: 'prj_p', workspace: dir };
+  const res = await served('/preview/prj_p/', project);
+  assert.equal(res.status, 200);
+  assert.match(res.body(), /href="\/preview\/prj_p\/css\/site\.css"/);
+  const css = await served('/preview/prj_p/css/site.css', project);
+  assert.equal(css.status, 200);
+  assert.match(css.headers['content-type'], /text\/css/);
 });
 
 test('projects without a web build report a clear message', () => {
